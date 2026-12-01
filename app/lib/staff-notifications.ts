@@ -115,6 +115,7 @@ async function paymentNotice() {
     .select("reference", { count: "exact", head: true })
     .eq("status", "accepted")
     .neq("payment_provider", "manual")
+    .neq("payment_provider", "voucher")
     .is("reconciled_at", null);
   if (error || !count) return [] as StaffNotification[];
   return [{

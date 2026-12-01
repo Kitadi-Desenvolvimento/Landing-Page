@@ -34,6 +34,8 @@ function getBirdHost(apiKey: string) {
 }
 
 export function buildPaymentEmail(order: KitadiOrder) {
+  const isVoucherOrder = order.paymentProvider === "voucher";
+  const confirmationLabel = isVoucherOrder ? "Oferta confirmada" : "Pagamento confirmado";
   const name = escapeHtml(order.name);
   const product = escapeHtml(order.productTitle);
   const variant = escapeHtml(order.variantLabel);
@@ -42,11 +44,13 @@ export function buildPaymentEmail(order: KitadiOrder) {
   const amount = escapeHtml(formatKz(order.amountKz));
   const paidAt = escapeHtml(formatPaidAt(order.paidAt));
 
-  const subject = `Pagamento confirmado — ${order.productTitle}`;
+  const subject = `${confirmationLabel} — ${order.productTitle}`;
   const text = [
     `Olá, ${order.name}!`,
     "",
-    "O seu pagamento foi confirmado pela Kitadi.",
+    isVoucherOrder
+      ? "A sua oferta foi confirmada pela Kitadi."
+      : "O seu pagamento foi confirmado pela Kitadi.",
     "",
     `Produto: ${order.productTitle}`,
     `Variante: ${order.variantLabel}`,
@@ -75,19 +79,19 @@ export function buildPaymentEmail(order: KitadiOrder) {
             <tr>
               <td style="background:linear-gradient(110deg,#510f1d,#28070d);padding:34px 38px;text-align:center;">
                 <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#cda45c;">Kitadi</p>
-                <h1 style="margin:0;font-size:28px;line-height:1.2;color:#ffffff;">Pagamento confirmado</h1>
+                <h1 style="margin:0;font-size:28px;line-height:1.2;color:#ffffff;">${confirmationLabel}</h1>
                 <p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#f1e7e8;">Estamos felizes por dar este próximo passo consigo.</p>
               </td>
             </tr>
             <tr>
               <td style="padding:34px 38px;">
                 <p style="margin:0;font-size:16px;line-height:1.7;">Olá, <strong>${name}</strong>.</p>
-                <p style="margin:12px 0 24px;font-size:15px;line-height:1.7;color:#716a69;">A sua compra foi confirmada com sucesso. Guarde o ticket abaixo — ele será útil para identificar a sua inscrição e receber apoio da nossa equipa.</p>
+                <p style="margin:12px 0 24px;font-size:15px;line-height:1.7;color:#716a69;">${isVoucherOrder ? "A sua oferta foi confirmada com sucesso." : "A sua compra foi confirmada com sucesso."} Guarde o ticket abaixo — ele será útil para identificar a sua inscrição e receber apoio da nossa equipa.</p>
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #e7e1df;border-radius:18px;">
                   <tr><td style="padding:18px;border-bottom:1px solid #eee8e5;color:#716a69;font-size:13px;">Produto</td><td style="padding:18px;border-bottom:1px solid #eee8e5;text-align:right;font-weight:700;font-size:14px;">${product}</td></tr>
                   <tr><td style="padding:18px;border-bottom:1px solid #eee8e5;color:#716a69;font-size:13px;">Variante</td><td style="padding:18px;border-bottom:1px solid #eee8e5;text-align:right;font-weight:700;font-size:14px;">${variant}</td></tr>
                   ${edition ? `<tr><td style="padding:18px;border-bottom:1px solid #eee8e5;color:#716a69;font-size:13px;">Edição</td><td style="padding:18px;border-bottom:1px solid #eee8e5;text-align:right;font-weight:700;font-size:14px;">${edition}</td></tr>` : ""}
-                  <tr><td style="padding:18px;border-bottom:1px solid #eee8e5;color:#716a69;font-size:13px;">Valor pago</td><td style="padding:18px;border-bottom:1px solid #eee8e5;text-align:right;font-weight:700;font-size:14px;color:#510f1d;">${amount}</td></tr>
+                  <tr><td style="padding:18px;border-bottom:1px solid #eee8e5;color:#716a69;font-size:13px;">${isVoucherOrder ? "Valor da oferta" : "Valor pago"}</td><td style="padding:18px;border-bottom:1px solid #eee8e5;text-align:right;font-weight:700;font-size:14px;color:#510f1d;">${amount}</td></tr>
                   <tr><td style="padding:18px;border-bottom:1px solid #eee8e5;color:#716a69;font-size:13px;">Confirmação</td><td style="padding:18px;border-bottom:1px solid #eee8e5;text-align:right;font-size:13px;">${paidAt}</td></tr>
                   <tr><td style="padding:18px;color:#716a69;font-size:13px;">Ticket / referência</td><td style="padding:18px;text-align:right;"><strong style="display:inline-block;padding:8px 10px;border-radius:8px;background:#f7efe0;color:#510f1d;font-size:14px;letter-spacing:1px;">${reference}</strong></td></tr>
                 </table>

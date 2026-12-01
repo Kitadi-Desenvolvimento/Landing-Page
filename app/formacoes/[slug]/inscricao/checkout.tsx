@@ -16,6 +16,7 @@ import SectionContainer from "../../../section-container";
 import SiteHeader from "../../../site-header";
 import { formatStudentPrice, studentDiscountedAmount, studentDiscountPercent } from "../../../lib/student-discount";
 import StudentVerification, { type VerifiedStudent } from "./student-verification";
+import VoucherCodeField, { type VoucherQuote } from "../../../voucher-code-field";
 
 type EnrollmentDetails = {
   name: string;
@@ -70,6 +71,19 @@ function isChargeDetails(value: unknown): value is ChargeDetails {
     charge.currency === "AOA" &&
     (typeof charge.expiresAt === "string" || charge.expiresAt === null)
   );
+}
+
+function isFreeVoucherResult(value: unknown): value is {
+  reference: string;
+  amount: 0;
+  status: "accepted";
+} {
+  if (typeof value !== "object" || value === null) return false;
+  const result = value as Record<string, unknown>;
+  return result.status === "accepted" &&
+    result.amount === 0 &&
+    typeof result.reference === "string" &&
+    /^KT[A-Z0-9]{13}$/i.test(result.reference);
 }
 
 function isPaymentStatus(value: unknown): value is PaymentStatus {
@@ -317,6 +331,7 @@ export default function Checkout({
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [reviewingDetails, setReviewingDetails] = useState(false);
   const [verifiedStudent, setVerifiedStudent] = useState<VerifiedStudent | null>(null);
+  const [voucherQuote, setVoucherQuote] = useState<VoucherQuote | null>(null);
   const [variantId, setVariantId] = useState(
     getCourseVariant(course, initialVariantId)?.id ?? course.variants[0]?.id ?? "",
   );
@@ -329,8 +344,10 @@ export default function Checkout({
   const total = variant
     ? priceOf(variant.priceAmount) + extras.reduce((sum, item) => sum + priceOf(item.amountKz), 0)
     : undefined;
+  const checkoutTotal = voucherQuote?.amountKz ?? total ?? 0;
 
   function toggleExtra(offer: CrossSellOffer) {
+    setVoucherQuote(null);
     const selected = extraSlugs.includes(offer.slug);
     if (selected) {
       removeCartLine(offer.slug);
@@ -451,6 +468,7 @@ export default function Checkout({
           companyName: enrollment.companyName,
           analyticsSessionId: getSiteAnalyticsSessionId(),
           ...(verifiedStudent ? { studentToken: verifiedStudent.token } : {}),
+          ...(voucherQuote ? { voucherCode: voucherQuote.code } : {}),
         }),
       });
       const result: unknown = await response.json();
@@ -466,11 +484,21 @@ export default function Checkout({
         throw new Error(message);
       }
 
+      if (isFreeVoucherResult(result)) {
+        if (checkoutTotal !== 0) {
+          throw new Error("O valor devolvido não corresponde a esta inscrição.");
+        }
+        window.location.assign(
+          `/checkout/retorno?status=success&reference=${encodeURIComponent(result.reference)}`,
+        );
+        return;
+      }
+
       if (!isChargeDetails(result)) {
         throw new Error("O serviço de pagamentos devolveu dados inválidos.");
       }
 
-      if (result.amount !== total) {
+      if (result.amount !== checkoutTotal) {
         throw new Error("O valor devolvido não corresponde a esta inscrição.");
       }
 
@@ -591,6 +619,21 @@ export default function Checkout({
                   Verifique os dados e o formato escolhidos. Ainda não foi criada
                   nenhuma cobrança.
                 </p>
+                <div className="mt-5">
+                  <VoucherCodeField
+                    email={enrollment.email}
+                    items={[
+                      { courseSlug: course.slug, variantId: variant.id },
+                      ...extras.map((item) => ({
+                        courseSlug: item.slug,
+                        variantId: item.variantId,
+                      })),
+                    ]}
+                    onChange={setVoucherQuote}
+                    studentToken={verifiedStudent?.token}
+                    value={voucherQuote}
+                  />
+                </div>
                 <dl className="mt-6 divide-y divide-[#eee8e5] rounded-2xl border border-[#eee8e5] px-4">
                   {[
                     ["Nome completo", enrollment.name],
@@ -602,7 +645,8 @@ export default function Checkout({
                     ["Formato", `${variant.label} · ${variant.detail}`],
                     ...extras.map((item) => [item.title, formatStudentPrice(priceOf(item.amountKz))]),
                     ...(verifiedStudent ? [["Desconto de aluno", `${studentDiscountPercent(variant.priceAmount)}%`]] : []),
-                    ["Total a pagar", formatStudentPrice(total ?? variant.priceAmount)],
+                    ...(voucherQuote ? [["Desconto voucher", `−${formatStudentPrice(voucherQuote.discountAmountKz)}`]] : []),
+                    ["Total a pagar", formatStudentPrice(checkoutTotal)],
                   ].map(([label, value]) => (
                     <div className="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between sm:gap-4" key={label}>
                       <dt className="text-sm text-[#716a69]">{label}</dt>
@@ -630,7 +674,7 @@ export default function Checkout({
                     onClick={() => void confirmPayment()}
                     type="button"
                   >
-                    {isSubmitting ? "A criar cobrança…" : "Confirmar e pagar"}
+                    {isSubmitting ? "A criar cobrança…" : checkoutTotal === 0 ? "Confirmar oferta" : "Confirmar e pagar"}
                   </button>
                 </div>
               </section>
@@ -646,7 +690,13 @@ export default function Checkout({
                 </p>
               </div>
               {studentEnabled ? (
-                <StudentVerification value={verifiedStudent} onChange={setVerifiedStudent} />
+                <StudentVerification
+                  value={verifiedStudent}
+                  onChange={(student) => {
+                    setVerifiedStudent(student);
+                    setVoucherQuote(null);
+                  }}
+                />
               ) : null}
 
               <fieldset className="mt-6">
@@ -670,7 +720,10 @@ export default function Checkout({
                             checked={selected}
                             className="accent-[#862f3b]"
                             name="variante"
-                            onChange={() => setVariantId(option.id)}
+                            onChange={() => {
+                              setVariantId(option.id);
+                              setVoucherQuote(null);
+                            }}
                             type="radio"
                             value={option.id}
                           />
@@ -724,9 +777,10 @@ export default function Checkout({
                     className="h-[50px] w-full rounded-full border border-[#e7e1df] bg-[#faf9f8] px-5 text-base outline-none transition focus:border-[#862f3b]"
                     id="email"
                     name="email"
-                    onChange={(event) =>
-                      setEnrollment({ ...enrollment, email: event.target.value })
-                    }
+                    onChange={(event) => {
+                      setEnrollment({ ...enrollment, email: event.target.value });
+                      setVoucherQuote(null);
+                    }}
                     placeholder="nome@exemplo.com"
                     required
                     type="email"

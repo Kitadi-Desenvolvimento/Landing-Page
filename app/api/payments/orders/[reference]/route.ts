@@ -60,6 +60,7 @@ export async function GET(
         variantLabel: order.variantLabel,
         paidAt: order.paidAt,
         amountKz: order.amountKz,
+        isVoucher: order.paymentProvider === "voucher",
       } : null,
       ebook,
     },

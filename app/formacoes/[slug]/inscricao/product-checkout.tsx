@@ -13,6 +13,7 @@ import SectionContainer from "../../../section-container";
 import SiteHeader from "../../../site-header";
 import { formatStudentPrice, studentDiscountedAmount, studentDiscountPercent } from "../../../lib/student-discount";
 import StudentVerification, { type VerifiedStudent } from "./student-verification";
+import VoucherCodeField, { type VoucherQuote } from "../../../voucher-code-field";
 
 type ChargeDetails = {
   checkoutUrl: string;
@@ -44,6 +45,19 @@ function isChargeDetails(value: unknown): value is ChargeDetails {
   }
 }
 
+function isFreeVoucherResult(value: unknown): value is {
+  reference: string;
+  amount: 0;
+  status: "accepted";
+} {
+  if (typeof value !== "object" || value === null) return false;
+  const result = value as Record<string, unknown>;
+  return result.status === "accepted" &&
+    result.amount === 0 &&
+    typeof result.reference === "string" &&
+    /^KT[A-Z0-9]{13}$/i.test(result.reference);
+}
+
 export default function ProductCheckout({
   product,
   studentEnabled,
@@ -57,6 +71,7 @@ export default function ProductCheckout({
   const [error, setError] = useState("");
   const [reviewingDetails, setReviewingDetails] = useState(false);
   const [verifiedStudent, setVerifiedStudent] = useState<VerifiedStudent | null>(null);
+  const [voucherQuote, setVoucherQuote] = useState<VoucherQuote | null>(null);
   const [details, setDetails] = useState<PurchaseDetails>({
     name: "",
     email: "",
@@ -70,8 +85,10 @@ export default function ProductCheckout({
   const total = product.priceAmount === undefined
     ? undefined
     : priceOf(product.priceAmount) + extras.reduce((sum, item) => sum + priceOf(item.amountKz), 0);
+  const checkoutTotal = voucherQuote?.amountKz ?? total ?? 0;
 
   function toggleExtra(offer: CrossSellOffer) {
+    setVoucherQuote(null);
     const selected = extraSlugs.includes(offer.slug);
     if (selected) {
       removeCartLine(offer.slug);
@@ -131,6 +148,7 @@ export default function ProductCheckout({
           companyName: details.companyName,
           analyticsSessionId: getSiteAnalyticsSessionId(),
           ...(verifiedStudent ? { studentToken: verifiedStudent.token } : {}),
+          ...(voucherQuote ? { voucherCode: voucherQuote.code } : {}),
         }),
       });
       const result: unknown = await response.json();
@@ -144,7 +162,16 @@ export default function ProductCheckout({
             : "Não foi possível criar a cobrança. Tente novamente.";
         throw new Error(message);
       }
-      if (!isChargeDetails(result) || result.amount !== total) {
+      if (isFreeVoucherResult(result)) {
+        if (checkoutTotal !== 0) {
+          throw new Error("O valor devolvido não corresponde a esta compra.");
+        }
+        window.location.assign(
+          `/checkout/retorno?status=success&reference=${encodeURIComponent(result.reference)}`,
+        );
+        return;
+      }
+      if (!isChargeDetails(result) || result.amount !== checkoutTotal) {
         throw new Error("O serviço de pagamentos devolveu dados inválidos.");
       }
       window.location.assign(result.checkoutUrl);
@@ -210,6 +237,21 @@ export default function ProductCheckout({
                   Verifique os dados e o produto. A cobrança só será criada
                   depois de confirmar.
                 </p>
+                <div className="mt-5">
+                  <VoucherCodeField
+                    email={details.email}
+                    items={[
+                      { courseSlug: product.slug, variantId: "default" },
+                      ...extras.map((item) => ({
+                        courseSlug: item.slug,
+                        variantId: item.variantId,
+                      })),
+                    ]}
+                    onChange={setVoucherQuote}
+                    studentToken={verifiedStudent?.token}
+                    value={voucherQuote}
+                  />
+                </div>
                 <dl className="mt-6 divide-y divide-[#eee8e5] rounded-2xl border border-[#eee8e5] px-4">
                   {[
                     ["Nome completo", details.name],
@@ -221,7 +263,8 @@ export default function ProductCheckout({
                     ...(verifiedStudent && product.priceAmount !== undefined
                       ? [["Desconto de aluno", `${studentDiscountPercent(product.priceAmount)}%`]]
                       : []),
-                    ["Total a pagar", total !== undefined ? formatStudentPrice(total) : ""],
+                    ...(voucherQuote ? [["Desconto voucher", `−${formatStudentPrice(voucherQuote.discountAmountKz)}`]] : []),
+                    ["Total a pagar", formatStudentPrice(checkoutTotal)],
                   ].map(([label, value]) => (
                     <div className="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between sm:gap-4" key={label}>
                       <dt className="text-sm text-[#716a69]">{label}</dt>
@@ -249,7 +292,7 @@ export default function ProductCheckout({
                     onClick={() => void confirmPayment()}
                     type="button"
                   >
-                    {isSubmitting ? "A preparar pagamento…" : "Confirmar e pagar"}
+                    {isSubmitting ? "A preparar pagamento…" : checkoutTotal === 0 ? "Confirmar oferta" : "Confirmar e pagar"}
                   </button>
                 </div>
               </section>
@@ -263,7 +306,13 @@ export default function ProductCheckout({
                 Não precisa de criar conta.
               </p>
               {studentEnabled ? (
-                <StudentVerification value={verifiedStudent} onChange={setVerifiedStudent} />
+                <StudentVerification
+                  value={verifiedStudent}
+                  onChange={(student) => {
+                    setVerifiedStudent(student);
+                    setVoucherQuote(null);
+                  }}
+                />
               ) : null}
               <div className="mt-6 grid gap-4">
                 <label className="text-sm font-medium">
@@ -288,7 +337,10 @@ export default function ProductCheckout({
                     required
                     type="email"
                     value={details.email}
-                    onChange={(event) => setDetails({ ...details, email: event.target.value })}
+                    onChange={(event) => {
+                      setDetails({ ...details, email: event.target.value });
+                      setVoucherQuote(null);
+                    }}
                   />
                 </label>
                 <label className="text-sm font-medium">
@@ -358,8 +410,13 @@ export default function ProductCheckout({
                 </p>
               ))}
               <p className="mt-4 border-t border-[#eee8e5] pt-4 text-xl font-bold text-[#510f1d]">
-                {total !== undefined ? formatStudentPrice(total) : product.price}
+                {formatStudentPrice(checkoutTotal)}
               </p>
+              {voucherQuote ? (
+                <p className="mt-2 text-sm text-[#3e6b4e]">
+                  Desconto voucher: −{formatStudentPrice(voucherQuote.discountAmountKz)}
+                </p>
+              ) : null}
               {verifiedStudent && product.priceAmount !== undefined ? (
                 <p className="mt-2 text-sm text-[#716a69]">Desconto de aluno: {studentDiscountPercent(product.priceAmount)}% sobre {formatStudentPrice(product.priceAmount)}</p>
               ) : null}

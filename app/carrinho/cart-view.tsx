@@ -24,6 +24,7 @@ import SiteHeader from "../site-header";
 import StudentVerification, {
   type VerifiedStudent,
 } from "../formacoes/[slug]/inscricao/student-verification";
+import VoucherCodeField, { type VoucherQuote } from "../voucher-code-field";
 
 function subscribe(callback: () => void) {
   window.addEventListener(CART_EVENT, callback);
@@ -60,6 +61,19 @@ function isCheckoutUrl(value: unknown): value is { checkoutUrl: string; amount: 
   }
 }
 
+function isFreeVoucherResult(value: unknown): value is {
+  reference: string;
+  amount: 0;
+  status: "accepted";
+} {
+  if (typeof value !== "object" || value === null) return false;
+  const result = value as Record<string, unknown>;
+  return result.status === "accepted" &&
+    result.amount === 0 &&
+    typeof result.reference === "string" &&
+    /^KT[A-Z0-9]{13}$/i.test(result.reference);
+}
+
 export default function CartView({
   catalog,
   studentEnabled,
@@ -69,6 +83,7 @@ export default function CartView({
 }) {
   const stored = useSyncExternalStore(subscribe, currentCart, () => emptyCart);
   const [verifiedStudent, setVerifiedStudent] = useState<VerifiedStudent | null>(null);
+  const [voucherQuote, setVoucherQuote] = useState<VoucherQuote | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -103,12 +118,14 @@ export default function CartView({
     (sum, line) => sum + (verifiedStudent ? studentDiscountedAmount(line.amountKz) : line.amountKz),
     0,
   );
+  const checkoutTotal = voucherQuote?.amountKz ?? total;
   const source = catalog.find((item) => item.slug === payable[0]?.slug);
   const suggestions = (source ? resolveCrossSell(source, catalog) : [])
     .filter((item) => item.slug !== payable[0]?.slug);
   const selectedSlugs = lines.map((line) => line.slug);
 
   function toggleSuggestion(offer: CrossSellOffer) {
+    setVoucherQuote(null);
     if (selectedSlugs.includes(offer.slug)) {
       removeCartLine(offer.slug);
       setOfferNote("");
@@ -157,6 +174,7 @@ export default function CartView({
           companyName: details.companyName,
           analyticsSessionId: getSiteAnalyticsSessionId(),
           ...(verifiedStudent ? { studentToken: verifiedStudent.token } : {}),
+          ...(voucherQuote ? { voucherCode: voucherQuote.code } : {}),
         }),
       });
       const result: unknown = await response.json();
@@ -166,7 +184,14 @@ export default function CartView({
           : "Não foi possível criar a cobrança. Tente novamente.";
         throw new Error(message);
       }
-      if (!isCheckoutUrl(result) || result.amount !== total) {
+      if (isFreeVoucherResult(result)) {
+        clearCart();
+        window.location.assign(
+          `/checkout/retorno?status=success&reference=${encodeURIComponent(result.reference)}`,
+        );
+        return;
+      }
+      if (!isCheckoutUrl(result) || result.amount !== checkoutTotal) {
         throw new Error("O serviço de pagamentos devolveu dados inválidos.");
       }
       clearCart();
@@ -229,6 +254,18 @@ export default function CartView({
               {reviewing ? (
                 <section className="rounded-[28px] border border-[#e7e1df] bg-white p-6 sm:p-8">
                   <h2 className="text-[20px] font-bold">Confirme os seus dados</h2>
+                  <div className="mt-5">
+                    <VoucherCodeField
+                      email={details.email}
+                      items={payable.map((line) => ({
+                        courseSlug: line.slug,
+                        variantId: line.variantId,
+                      }))}
+                      onChange={setVoucherQuote}
+                      studentToken={verifiedStudent?.token}
+                      value={voucherQuote}
+                    />
+                  </div>
                   <dl className="mt-6 divide-y divide-[#eee8e5] rounded-2xl border border-[#eee8e5] px-4">
                     {[
                       ["Nome completo", details.name],
@@ -236,7 +273,8 @@ export default function CartView({
                       ["Telemóvel", details.phone],
                       ...(details.companyName ? [["Empresa", details.companyName]] : []),
                       ["Produtos", payable.map((line) => line.title).join(", ")],
-                      ["Total a pagar", formatStudentPrice(total)],
+                      ...(voucherQuote ? [["Desconto voucher", `−${formatStudentPrice(voucherQuote.discountAmountKz)}`]] : []),
+                      ["Total a pagar", formatStudentPrice(checkoutTotal)],
                     ].map(([label, value]) => (
                       <div className="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between" key={label}>
                         <dt className="text-sm text-[#716a69]">{label}</dt>
@@ -260,7 +298,7 @@ export default function CartView({
                       onClick={() => void pay()}
                       type="button"
                     >
-                      {submitting ? "A preparar pagamento…" : "Confirmar e pagar"}
+                      {submitting ? "A preparar pagamento…" : checkoutTotal === 0 ? "Confirmar oferta" : "Confirmar e pagar"}
                     </button>
                   </div>
                 </section>
@@ -268,7 +306,15 @@ export default function CartView({
                 <form className="rounded-[28px] border border-[#e7e1df] bg-white p-6 sm:p-8" onSubmit={submit}>
                   <h2 className="text-[20px] font-bold">Os seus dados</h2>
                   <p className="mt-2 text-sm text-[#716a69]">Um pagamento para todos os produtos do carrinho.</p>
-                  {studentEnabled ? <StudentVerification onChange={setVerifiedStudent} value={verifiedStudent} /> : null}
+                  {studentEnabled ? (
+                    <StudentVerification
+                      onChange={(student) => {
+                        setVerifiedStudent(student);
+                        setVoucherQuote(null);
+                      }}
+                      value={verifiedStudent}
+                    />
+                  ) : null}
                   <div className="mt-6 grid gap-4">
                     <label className="text-sm font-medium">
                       Nome completo
@@ -276,7 +322,10 @@ export default function CartView({
                     </label>
                     <label className="text-sm font-medium">
                       Email
-                      <input className="mt-1.5 min-h-12 w-full rounded-xl border border-[#e7e1df] px-4 text-sm outline-none focus:border-[#ae7d32]" maxLength={254} name="email" required type="email" value={details.email} onChange={(event) => setDetails({ ...details, email: event.target.value })} />
+                      <input className="mt-1.5 min-h-12 w-full rounded-xl border border-[#e7e1df] px-4 text-sm outline-none focus:border-[#ae7d32]" maxLength={254} name="email" required type="email" value={details.email} onChange={(event) => {
+                        setDetails({ ...details, email: event.target.value });
+                        setVoucherQuote(null);
+                      }} />
                     </label>
                     <label className="text-sm font-medium">
                       Telefone
@@ -313,7 +362,10 @@ export default function CartView({
                         {verifiedStudent && line.available ? (
                           <p className="mt-1 text-xs text-[#716a69]">Desconto de aluno: {studentDiscountPercent(line.amountKz)}%</p>
                         ) : null}
-                        <button className="mt-2 text-xs font-semibold text-[#862f3b]" onClick={() => removeCartLine(line.slug)} type="button">
+                        <button className="mt-2 text-xs font-semibold text-[#862f3b]" onClick={() => {
+                          setVoucherQuote(null);
+                          removeCartLine(line.slug);
+                        }} type="button">
                           Retirar
                         </button>
                       </div>
@@ -321,7 +373,7 @@ export default function CartView({
                   ))}
                 </ul>
                 <p className="mt-5 border-t border-[#eee8e5] pt-4 text-xl font-bold text-[#510f1d]">
-                  {formatStudentPrice(total)}
+                  {formatStudentPrice(checkoutTotal)}
                 </p>
               </aside>
             </div>

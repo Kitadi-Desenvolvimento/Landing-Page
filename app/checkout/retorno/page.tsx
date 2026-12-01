@@ -56,6 +56,7 @@ export default async function CheckoutReturnPage({
                   variantLabel: order.variantLabel,
                   paidAt: order.paidAt,
                   amountKz: order.amountKz,
+                  isVoucher: order.paymentProvider === "voucher",
                 }
               : null}
           />

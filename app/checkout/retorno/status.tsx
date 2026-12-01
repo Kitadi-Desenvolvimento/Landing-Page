@@ -14,6 +14,7 @@ export type PaymentTicket = {
   variantLabel: string;
   paidAt: string | null;
   amountKz: number;
+  isVoucher: boolean;
 };
 
 export type EbookState = { downloaded: boolean };
@@ -93,13 +94,17 @@ export default function PaymentStatus({
   }, [reference, status]);
 
   const current = copy[status];
+  const confirmationTitle = ticket?.isVoucher ? "Oferta confirmada" : current.title;
+  const confirmationDescription = ticket?.isVoucher
+    ? "A sua oferta foi confirmada. Verifique a caixa de entrada e a pasta de spam ou lixo electrónico. Apresente o bilhete abaixo à entrada."
+    : current.description;
 
   if (status === "accepted" && ticket && ebook) {
     return (
       <>
-        <h1 className="mt-3 text-4xl font-bold">{current.title}</h1>
+        <h1 className="mt-3 text-4xl font-bold">{confirmationTitle}</h1>
         <p className="mt-4 max-w-[560px] text-base leading-7 text-white/80">
-          O seu pagamento foi confirmado. O seu e-book está pronto para descarregar abaixo.
+          {ticket.isVoucher ? "A sua oferta foi confirmada." : "O seu pagamento foi confirmado."} O seu e-book está pronto para descarregar abaixo.
         </p>
         <EbookDownloadCard
           customerEmail={ticket.customerEmail}
@@ -113,11 +118,11 @@ export default function PaymentStatus({
 
   return (
     <>
-      <h1 className="mt-3 text-4xl font-bold">{current.title}</h1>
+      <h1 className="mt-3 text-4xl font-bold">{confirmationTitle}</h1>
       <p className="mt-4 max-w-[560px] text-base leading-7 text-white/80">
         {status === "accepted" && ticket
-          ? `A sua inscrição foi confirmada. Enviámos um email de confirmação para ${ticket.customerEmail}. Se não o encontrar na caixa de entrada, verifique também a pasta de spam ou lixo electrónico. Apresente o bilhete abaixo à entrada.`
-          : current.description}
+          ? `A sua ${ticket.isVoucher ? "oferta" : "inscrição"} foi confirmada. Enviámos um email de confirmação para ${ticket.customerEmail}. Se não o encontrar na caixa de entrada, verifique também a pasta de spam ou lixo electrónico. Apresente o bilhete abaixo à entrada.`
+          : confirmationDescription}
       </p>
       {status === "accepted" && ticket ? <PaymentTicketCard reference={reference} ticket={ticket} /> : null}
     </>
@@ -295,7 +300,8 @@ function isTicket(value: unknown): value is PaymentTicket {
     (typeof ticket.edition === "string" || ticket.edition === null) &&
     typeof ticket.variantLabel === "string" &&
     (typeof ticket.paidAt === "string" || ticket.paidAt === null) &&
-    typeof ticket.amountKz === "number"
+    typeof ticket.amountKz === "number" &&
+    typeof ticket.isVoucher === "boolean"
   );
 }
 
@@ -317,7 +323,7 @@ function PaymentTicketCard({
       <div className="grid gap-6 p-5 sm:grid-cols-[1fr_auto] sm:p-7">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9b742d]">
-            Pagamento confirmado
+            {ticket.isVoucher ? "Oferta confirmada" : "Pagamento confirmado"}
           </p>
           <h2 className="mt-2 text-2xl font-bold text-[#3a101a]">{ticket.productTitle}</h2>
           {ticket.edition ? <p className="mt-1 text-sm font-semibold text-[#7b5d2d]">{ticket.edition}</p> : null}
@@ -325,7 +331,7 @@ function PaymentTicketCard({
             <TicketField label="Participante" value={ticket.customerName} />
             <TicketField label="Variante" value={ticket.variantLabel} />
             <TicketField label="Referência" value={reference} />
-            <TicketField label="Valor" value={`${new Intl.NumberFormat("pt-AO").format(ticket.amountKz)} Kz`} />
+            <TicketField label={ticket.isVoucher ? "Valor da oferta" : "Valor"} value={`${new Intl.NumberFormat("pt-AO").format(ticket.amountKz)} Kz`} />
             <TicketField
               label="Data de confirmação"
               value={ticket.paidAt ? new Date(ticket.paidAt).toLocaleString("pt-AO") : "Confirmado"}

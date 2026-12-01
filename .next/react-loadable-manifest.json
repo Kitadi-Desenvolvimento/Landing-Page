@@ -1,14 +1,16 @@
 {
-  "node_modules/.pnpm/@tanstack+query-devtools@5.108.4/node_modules/@tanstack/query-devtools/build/dev.js -> ./DevtoolsComponent-BBTUIw3a.js": {
-    "id": "node_modules/.pnpm/@tanstack+query-devtools@5.108.4/node_modules/@tanstack/query-devtools/build/dev.js -> ./DevtoolsComponent-BBTUIw3a.js",
+  "app/lib/qr-code-service.ts -> qrcode": {
+    "id": 2769,
     "files": [
-      "static/chunks/_app-pages-browser_node_modules_pnpm_tanstack_query-devtools_5_108_4_node_modules_tanstack_qu-78ce7a.js"
+      "static/chunks/2769.5ea87fab731b4c4d.js"
     ]
   },
-  "node_modules/.pnpm/@tanstack+query-devtools@5.108.4/node_modules/@tanstack/query-devtools/build/dev.js -> ./DevtoolsPanelComponent-DA61oPj3.js": {
-    "id": "node_modules/.pnpm/@tanstack+query-devtools@5.108.4/node_modules/@tanstack/query-devtools/build/dev.js -> ./DevtoolsPanelComponent-DA61oPj3.js",
-    "files": [
-      "static/chunks/_app-pages-browser_node_modules_pnpm_tanstack_query-devtools_5_108_4_node_modules_tanstack_qu-2e9292.js"
-    ]
+  "node_modules/@tanstack/query-devtools/build/index.js -> ./DevtoolsComponent-KaCCT4mO.js": {
+    "id": null,
+    "files": []
+  },
+  "node_modules/@tanstack/query-devtools/build/index.js -> ./DevtoolsPanelComponent-1en47poS.js": {
+    "id": null,
+    "files": []
   }
 }

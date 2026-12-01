@@ -40,6 +40,7 @@ import type { DragEvent, FormEvent, ReactNode } from "react";
 import { messageFromApiBody } from "../lib/api-error-messages";
 import { followUpAfterStageChange } from "../lib/commercial-stage";
 import BlockDialog from "./block-dialog";
+import VoucherManager from "./vouchers";
 
 const sectionTitles: Record<DashboardSection, { title: string; subtitle: string }> = {
   overview: { title: "Visão geral", subtitle: "Uma leitura rápida da actividade da Kitadi." },
@@ -49,6 +50,7 @@ const sectionTitles: Record<DashboardSection, { title: string; subtitle: string 
   commercial: { title: "Área comercial", subtitle: "Oportunidades e acompanhamento de potenciais clientes." },
   funnel: { title: "Funil do site", subtitle: "Visitas, contactos, checkout e pagamentos atribuídos." },
   products: { title: "Produtos", subtitle: "Desempenho dos programas e experiências da Kitadi." },
+  vouchers: { title: "Vouchers", subtitle: "Crie ofertas e códigos de desconto para os clientes." },
   team: { title: "Equipa e acessos", subtitle: "Gerir funções, convites e atribuições às áreas." },
 };
 
@@ -250,6 +252,9 @@ export default function BackofficeDashboard({
             productAnalytics={siteAnalytics?.products ?? null}
             analyticsReady={analyticsReady}
           /> : null}
+          {role === "admin" && activeSection === "vouchers" ? (
+           <VoucherManager products={catalogProducts} />
+          ) : null}
           {activeSection === "team" && role !== "collaborator" ? <Team email={email} role={role} /> : null}
         </main>
       </div>
@@ -284,7 +289,9 @@ function Payments({
   );
   const [view, setView] = useState<"payments" | "reconciliation" | "closing" | "expenses">("payments");
   const activeView = paymentsReady ? view : "payments";
-  const acceptedPayments = payments.filter((payment) => payment.status === "accepted");
+  const acceptedPayments = payments.filter((payment) =>
+    payment.status === "accepted" && payment.paymentProvider !== "voucher",
+  );
   return (
     <>
       <PageIntro eyebrow="Financeiro" title="Pagamentos" description="Acompanhe cada cobrança, a conciliação com a WiPay, as despesas e o fecho mensal." />
@@ -2816,6 +2823,11 @@ function PaymentTable({
                 {order.studentDiscountPercent && order.originalAmountKz != null ? (
                   <p className="mt-1 text-[9px] font-normal text-[#716a69]">
                     Aluno: {order.studentDiscountPercent}% sobre {formatKz(order.originalAmountKz)}
+                  </p>
+                ) : null}
+                {order.voucherCode ? (
+                  <p className="mt-1 text-[9px] font-normal text-[#716a69]">
+                    Voucher {order.voucherCode} · desconto {formatKz(order.discountAmountKz ?? 0)}
                   </p>
                 ) : null}
               </td>

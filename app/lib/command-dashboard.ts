@@ -74,7 +74,10 @@ type OpportunityRow = {
 };
 
 function awaitsCheckoutCheck(order: OrderRow) {
-  return order.status === "accepted" && order.payment_provider !== "manual" && !order.reconciled_at;
+  return order.status === "accepted" &&
+    order.payment_provider !== "manual" &&
+    order.payment_provider !== "voucher" &&
+    !order.reconciled_at;
 }
 
 const stageLabels: Record<string, string> = {
@@ -618,7 +621,7 @@ async function loadCommandSources(userId: string, period: CommandPeriod, bounds:
     pageRows<OrderRow>((from) => admin.from("payment_orders").select(orderSelect).neq("status", "accepted").gte("created_at", prior.from).lt("created_at", bounds.to).range(from, from + 999)),
     pageRows<OrderRow>((from) => admin.from("payment_orders").select(orderSelect).eq("status", "refunded").gte("refunded_at", salesFrom).lt("refunded_at", bounds.to).range(from, from + 999)),
     pageRows<OrderRow>((from) => admin.from("payment_orders").select(orderSelect).eq("status", "pending").range(from, from + 999)),
-    pageRows<OrderRow>((from) => admin.from("payment_orders").select(orderSelect).eq("status", "accepted").neq("payment_provider", "manual").is("reconciled_at", null).range(from, from + 999)),
+    pageRows<OrderRow>((from) => admin.from("payment_orders").select(orderSelect).eq("status", "accepted").neq("payment_provider", "manual").neq("payment_provider", "voucher").is("reconciled_at", null).range(from, from + 999)),
     pageRows<OrderRow>((from) => admin.from("payment_orders").select(orderSelect).eq("status", "accepted").gte("reconciled_at", prior.from).lt("reconciled_at", bounds.to).range(from, from + 999)),
     pageRows<OpportunityRow>((from) => admin.from("crm_opportunities").select(opportunitySelect).in("stage", ["new_contact", "in_conversation", "proposal_sent"]).range(from, from + 999)),
     pageRows<OpportunityRow>((from) => admin.from("crm_opportunities").select(opportunitySelect).gte("created_at", prior.from).lt("created_at", bounds.to).range(from, from + 999)),
@@ -836,7 +839,7 @@ export async function buildCommandDashboard(input: {
   const revenueSeries = buildRevenueSeries(input.period, bounds.fromDate, bounds.toDate, acceptedInWindow);
   const revenueKz = acceptedInWindow.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
   const checkoutRevenueKz = acceptedInWindow
-    .filter((order) => order.payment_provider !== "manual")
+    .filter((order) => order.payment_provider !== "manual" && order.payment_provider !== "voucher")
     .reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
   const manualRevenueKz = acceptedInWindow
     .filter((order) => order.payment_provider === "manual")
@@ -1161,7 +1164,7 @@ export async function buildCommandDashboard(input: {
     return order.status === "accepted" && order.created_at < priorWindow.to && recordedAt(order) >= priorWindow.to;
   }) : [];
   const priorUnreconciled = priorWindow ? orders.filter((order) => {
-    if (order.status !== "accepted" || order.payment_provider === "manual" || !orderVisible(order) || recordedAt(order) >= priorWindow.to) return false;
+    if (order.status !== "accepted" || order.payment_provider === "manual" || order.payment_provider === "voucher" || !orderVisible(order) || recordedAt(order) >= priorWindow.to) return false;
     return !order.reconciled_at || order.reconciled_at >= priorWindow.to;
   }) : [];
   const priorStillOpen = priorWindow ? opportunities.filter((opportunity) => {

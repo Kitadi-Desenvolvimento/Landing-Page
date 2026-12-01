@@ -6,6 +6,7 @@ export type DashboardSection =
   | "commercial"
   | "funnel"
   | "products"
+  | "vouchers"
   | "team";
 
 export type DashboardProduct = {
@@ -65,6 +66,7 @@ export const dashboardNavigation: {
   { id: "commercial", label: "Comercial", group: "workspace" },
   { id: "funnel", label: "Funil do site", group: "workspace" },
   { id: "products", label: "Produtos", group: "manage" },
+  { id: "vouchers", label: "Vouchers", group: "manage" },
   { id: "team", label: "Equipa e acessos", group: "manage" },
 ];
 

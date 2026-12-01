@@ -443,6 +443,24 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/api/backoffice/vouchers/[id]/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/backoffice/vouchers/[id]">> = Specific
+  const handler = {} as typeof import("../../app/api/backoffice/vouchers/[id]/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/api/backoffice/vouchers/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/backoffice/vouchers">> = Specific
+  const handler = {} as typeof import("../../app/api/backoffice/vouchers/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/api/backoffice/withdrawals/[id]/route.ts
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/backoffice/withdrawals/[id]">> = Specific
@@ -501,6 +519,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/payments/orders/[reference]">> = Specific
   const handler = {} as typeof import("../../app/api/payments/orders/[reference]/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/api/payments/vouchers/validate/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/payments/vouchers/validate">> = Specific
+  const handler = {} as typeof import("../../app/api/payments/vouchers/validate/route.js")
   type __Check = __IsExpected<typeof handler>
   // @ts-ignore
   type __Unused = __Check

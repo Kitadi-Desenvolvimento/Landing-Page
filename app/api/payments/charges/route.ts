@@ -1,15 +1,25 @@
 import { NextResponse } from "next/server";
-import { offersPublicCheckout } from "../../../course-data";
-import { getPublishedProductBySlug } from "../../../lib/products";
 import {
   CartLedgerNotReadyError,
   newKitadiReference,
+  type KitadiOrder,
   saveOrder,
   updateOrder,
   type CartItem,
 } from "../../../lib/payments/orders";
-import { studentDiscountedAmount, studentDiscountPercent } from "../../../lib/student-discount";
+import { priceCheckoutLines } from "../../../lib/payments/checkout-pricing";
+import { parseCheckoutItems } from "../../../lib/payments/checkout-request";
+import { calculateVoucherPrice } from "../../../lib/payments/voucher-pricing";
+import {
+  getVoucherByCode,
+  getVoucherUsage,
+  releaseVoucherRedemption,
+  reserveVoucherRedemption,
+  VoucherUnavailableError,
+  voucherIsAvailable,
+} from "../../../lib/payments/vouchers";
 import { getVerifiedStudent } from "../../../lib/students-server";
+import { sendKitadiPaymentEmail } from "../../../lib/payments/kitadi-email";
 import {
   createWipayHostedPayment,
   ensureWipaySignatureToken,
@@ -25,54 +35,6 @@ function readString(value: unknown, maxLength: number) {
   return typeof value === "string" && value.trim().length <= maxLength
     ? value.trim()
     : null;
-}
-
-const maxCartLines = 6;
-
-type ChargeLine = {
-  slug: string;
-  title: string;
-  variantId: string;
-  variantLabel: string;
-  edition: string | null;
-  originalAmountKz: number;
-  amountKz: number;
-  discountPercent: number | null;
-};
-
-async function priceCheckoutLine(
-  slug: string,
-  variantId: string | null,
-  applyStudentDiscount: boolean,
-): Promise<ChargeLine | null> {
-  const product = await getPublishedProductBySlug(slug);
-  if (!product || !offersPublicCheckout(product.data)) return null;
-  const course = product.data.course;
-  const variant = course
-    ? variantId
-      ? course.variants.find((item) => item.id === variantId) ?? null
-      : course.variants[0] ?? null
-    : null;
-  if (course && !variant) return null;
-  if (!course && variantId !== null && variantId !== "default") return null;
-  const originalAmountKz = course ? variant?.priceAmount : product.data.priceAmount;
-  if (
-    originalAmountKz === undefined ||
-    !Number.isSafeInteger(originalAmountKz) ||
-    originalAmountKz <= 0
-  ) {
-    return null;
-  }
-  return {
-    slug: product.slug,
-    title: product.data.title,
-    variantId: variant?.id ?? "default",
-    variantLabel: variant?.label ?? "Compra",
-    edition: product.data.edition?.trim() || null,
-    originalAmountKz,
-    amountKz: applyStudentDiscount ? studentDiscountedAmount(originalAmountKz) : originalAmountKz,
-    discountPercent: applyStudentDiscount ? studentDiscountPercent(originalAmountKz) : null,
-  };
 }
 
 function siteOrigin(request: Request) {
@@ -113,51 +75,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const requestedItems = Array.isArray(body.items) ? body.items : null;
-  const requests: { slug: string; variantId: string | null }[] = [];
-  if (requestedItems) {
-    if (requestedItems.length < 1 || requestedItems.length > maxCartLines) {
-      return NextResponse.json(
-        { error: "O carrinho precisa de ter entre 1 e 6 produtos." },
-        { status: 400 },
-      );
-    }
-    for (const item of requestedItems) {
-      if (!isRecord(item)) {
-        return NextResponse.json(
-          { error: "Verifique os produtos do carrinho antes de continuar." },
-          { status: 400 },
-        );
-      }
-      const slug = readString(item.courseSlug, 100);
-      if (!slug) {
-        return NextResponse.json(
-          { error: "Verifique os produtos do carrinho antes de continuar." },
-          { status: 400 },
-        );
-      }
-      requests.push({ slug, variantId: readString(item.variantId, 40) });
-    }
-  } else {
-    const slug = readString(body.courseSlug, 100);
-    if (!slug) {
-      return NextResponse.json(
-        { error: "Verifique o curso e os dados de contacto antes de continuar." },
-        { status: 400 },
-      );
-    }
-    requests.push({ slug, variantId: readString(body.variantId, 40) });
+  const parsedItems = parseCheckoutItems(body);
+  if (!parsedItems.ok) {
+    return NextResponse.json({ error: parsedItems.error }, { status: 400 });
   }
-  if (new Set(requests.map((item) => item.slug)).size !== requests.length) {
-    return NextResponse.json(
-      { error: "Cada produto entra uma vez no carrinho." },
-      { status: 400 },
-    );
-  }
+  const requests = parsedItems.items;
 
-  let name = readString(body.name, 120);
-  let email = readString(body.email, 254);
-  let phone = readString(body.phone, 24);
+  const name = readString(body.name, 120);
+  const email = readString(body.email, 254);
+  const phone = readString(body.phone, 24);
   const companyName = typeof body.companyName === "string"
     ? body.companyName.trim()
     : "";
@@ -167,6 +93,12 @@ export async function POST(request: Request) {
       ? body.analyticsSessionId
       : null;
   let applyStudentDiscount = false;
+  const voucherCode = body.voucherCode === undefined
+    ? null
+    : readString(body.voucherCode, 40)?.toUpperCase() ?? null;
+  if (body.voucherCode !== undefined && !voucherCode) {
+    return NextResponse.json({ error: "O código do voucher é inválido." }, { status: 400 });
+  }
 
   if (body.studentToken !== undefined) {
     if (typeof body.studentToken !== "string") {
@@ -182,19 +114,56 @@ export async function POST(request: Request) {
     }
   }
 
-  const lines: ChargeLine[] = [];
-  for (const request of requests) {
-    const line = await priceCheckoutLine(request.slug, request.variantId, applyStudentDiscount);
-    if (!line) {
-      return NextResponse.json(
-        { error: "Verifique os produtos e os dados de contacto antes de continuar." },
-        { status: 400 },
-      );
-    }
-    lines.push(line);
+  if (voucherCode && applyStudentDiscount) {
+    return NextResponse.json(
+      { error: "O voucher não pode ser acumulado com o desconto de aluno. Remova um dos descontos." },
+      { status: 400 },
+    );
   }
+
+  const pricedLines = await priceCheckoutLines(requests, applyStudentDiscount);
+  if (!pricedLines) {
+    return NextResponse.json(
+      { error: "Verifique os produtos e os dados de contacto antes de continuar." },
+      { status: 400 },
+    );
+  }
+
+  const originalAmountKz = pricedLines.reduce((sum, line) => sum + line.originalAmountKz, 0);
+  let lines = pricedLines;
+  let voucherId: string | null = null;
+  let voucherDiscountAmountKz = 0;
+  if (voucherCode) {
+    try {
+      const voucher = await getVoucherByCode(voucherCode);
+      if (!voucher || !email || !voucherIsAvailable(voucher, email)) {
+        return NextResponse.json({ error: "O voucher é inválido, expirou ou não se aplica a este email." }, { status: 400 });
+      }
+      const usage = await getVoucherUsage(voucher.id);
+      if (usage.total >= voucher.maxUses) {
+        return NextResponse.json({ error: "Este voucher já atingiu o limite de utilizações." }, { status: 409 });
+      }
+      const quote = calculateVoucherPrice(voucher, pricedLines.map((line) => ({
+        slug: line.slug,
+        variantId: line.variantId,
+        amountKz: line.amountKz,
+      })));
+      if (!quote.ok) {
+        return NextResponse.json({ error: "Este voucher não se aplica aos produtos seleccionados." }, { status: 400 });
+      }
+      voucherId = voucher.id;
+      voucherDiscountAmountKz = quote.price.discountAmountKz;
+      lines = pricedLines.map((line, index) => ({
+        ...line,
+        amountKz: quote.price.lines[index]?.amountKz ?? line.amountKz,
+      }));
+    } catch (error) {
+      console.error("[payments] voucher validation failed", error instanceof Error ? error.message : "unknown");
+      return NextResponse.json({ error: "Não foi possível validar o voucher. Tente novamente." }, { status: 503 });
+    }
+  }
+
   const amountKz = lines.reduce((sum, line) => sum + line.amountKz, 0);
-  const originalAmountKz = lines.reduce((sum, line) => sum + line.originalAmountKz, 0);
   const discountPercent = applyStudentDiscount && lines.every((line) => line.discountPercent === lines[0]?.discountPercent)
     ? lines[0]?.discountPercent ?? null
     : null;
@@ -206,6 +175,8 @@ export async function POST(request: Request) {
       variantId: line.variantId,
       variantLabel: line.variantLabel,
       amountKz: line.amountKz,
+      originalAmountKz: line.originalAmountKz,
+      discountAmountKz: line.originalAmountKz - line.amountKz,
     }))
     : undefined;
   const editions = [...new Set(lines.map((line) => line.edition))];
@@ -227,7 +198,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isWipayConfigured()) {
+  if (amountKz > 0 && !isWipayConfigured()) {
     console.error("WiPay credentials are not configured.");
     return NextResponse.json(
       { error: "O serviço de pagamentos ainda não está configurado." },
@@ -235,25 +206,51 @@ export async function POST(request: Request) {
     );
   }
 
-  try {
-    await ensureWipaySignatureToken();
-  } catch (error) {
-    const code = error instanceof WipayError ? error.code : "signature_token_cache_unavailable";
-    console.error("[payments] could not prepare WiPay callback verification", { code });
-    return NextResponse.json(
-      { error: "Não foi possível preparar a confirmação segura do pagamento." },
-      { status: 503 },
-    );
+  if (amountKz > 0) {
+    try {
+      await ensureWipaySignatureToken();
+    } catch (error) {
+      const code = error instanceof WipayError ? error.code : "signature_token_cache_unavailable";
+      console.error("[payments] could not prepare WiPay callback verification", { code });
+      return NextResponse.json(
+        { error: "Não foi possível preparar a confirmação segura do pagamento." },
+        { status: 503 },
+      );
+    }
   }
 
   const reference = newKitadiReference();
   const now = new Date().toISOString();
+  if (voucherCode) {
+    try {
+      await reserveVoucherRedemption({
+        code: voucherCode,
+        reference,
+        email: email ?? "",
+        discountAmountKz: voucherDiscountAmountKz,
+        subtotalKz: pricedLines.reduce((sum, line) => sum + line.amountKz, 0),
+      });
+    } catch (error) {
+      if (error instanceof VoucherUnavailableError) {
+        return NextResponse.json({ error: "Este voucher já não está disponível." }, { status: 409 });
+      }
+      console.error("[payments] voucher reservation failed", error instanceof Error ? error.message : "unknown");
+      return NextResponse.json({ error: "Não foi possível reservar o voucher. Tente novamente." }, { status: 503 });
+    }
+  }
+
+  let savedOrder: KitadiOrder;
   try {
-    await saveOrder({
+    savedOrder = await saveOrder({
       reference,
       amountKz,
-      originalAmountKz: applyStudentDiscount ? originalAmountKz : null,
+      originalAmountKz: applyStudentDiscount || voucherCode ? originalAmountKz : null,
       studentDiscountPercent: discountPercent,
+      discountAmountKz: applyStudentDiscount
+        ? originalAmountKz - amountKz
+        : voucherDiscountAmountKz,
+      voucherId,
+      voucherCode,
       courseSlug: first.slug,
       productTitle: lines.length === 1
         ? first.title
@@ -266,21 +263,31 @@ export async function POST(request: Request) {
       email,
       phone: phone.replace(/\s+/g, ""),
       customerCompany: companyName || null,
-      status: "pending",
-      paymentProvider: "wipay",
+      status: amountKz === 0 ? "accepted" : "pending",
+      paymentProvider: amountKz === 0 ? "voucher" : "wipay",
       paymentMethod: null,
       providerStatus: null,
       providerTransactionId: null,
       reason: null,
       createdAt: now,
       updatedAt: now,
-      paidAt: null,
+      paidAt: amountKz === 0 ? now : null,
       checkedIn: false,
       checkedInAt: null,
       checkedInBy: null,
       analyticsSessionId,
     });
   } catch (error) {
+    if (voucherCode) {
+      try {
+        await releaseVoucherRedemption(reference);
+      } catch (releaseError) {
+        console.error("[payments] could not release voucher after order creation failure", {
+          reference,
+          reason: releaseError instanceof Error ? releaseError.message : "unknown",
+        });
+      }
+    }
     if (error instanceof CartLedgerNotReadyError) {
       return NextResponse.json({ error: error.message }, { status: 503 });
     }
@@ -291,6 +298,36 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Não foi possível registar o pagamento. Tente novamente." },
       { status: 503 },
+    );
+  }
+
+  if (amountKz === 0) {
+    if (!savedOrder.emailSentAt) {
+      const emailResult = await sendKitadiPaymentEmail(savedOrder);
+      if (emailResult.ok) {
+      try {
+        await updateOrder(reference, {
+          emailSentAt: new Date().toISOString(),
+          emailProviderMessageId: emailResult.messageId || null,
+        });
+      } catch (error) {
+        console.error("[payments] could not persist voucher confirmation email delivery", {
+          reference,
+          reason: error instanceof Error ? error.message : "unknown",
+        });
+      }
+      }
+    }
+    return NextResponse.json(
+      {
+        reference,
+        amount: 0,
+        originalAmount: originalAmountKz,
+        discountAmount: voucherDiscountAmountKz,
+        currency: "AOA",
+        status: "accepted",
+      },
+      { status: 201 },
     );
   }
 
@@ -334,6 +371,8 @@ export async function POST(request: Request) {
       entity: null,
       reference,
       amount: amountKz,
+      originalAmount: originalAmountKz,
+      discountAmount: voucherDiscountAmountKz || (applyStudentDiscount ? originalAmountKz - amountKz : 0),
       currency: "AOA",
       expiresAt: null,
     },

@@ -49,8 +49,8 @@ async function loadEntries(month: string) {
   const range = monthRange(month);
   const admin = createSupabaseAdminClient();
   const [byRegistration, byConfirmation] = await Promise.all([
-    admin.from("payment_orders").select("*").in("status", ["accepted", "refunded"]).gte("created_at", range.from).lt("created_at", range.to).order("created_at", { ascending: true }).limit(rowLimit),
-    admin.from("payment_orders").select("*").in("status", ["accepted", "refunded"]).gte("paid_at", range.from).lt("paid_at", range.to).order("paid_at", { ascending: true }).limit(rowLimit),
+    admin.from("payment_orders").select("*").in("status", ["accepted", "refunded"]).neq("payment_provider", "voucher").gte("created_at", range.from).lt("created_at", range.to).order("created_at", { ascending: true }).limit(rowLimit),
+    admin.from("payment_orders").select("*").in("status", ["accepted", "refunded"]).neq("payment_provider", "voucher").gte("paid_at", range.from).lt("paid_at", range.to).order("paid_at", { ascending: true }).limit(rowLimit),
   ]);
   const error = byRegistration.error ?? byConfirmation.error;
   if (error) throwDatabaseError("exporting entries", error);

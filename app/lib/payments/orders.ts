@@ -18,6 +18,8 @@ export type CartItem = {
   variantId: string;
   variantLabel: string;
   amountKz: number;
+  originalAmountKz?: number;
+  discountAmountKz?: number;
 };
 
 export class CartLedgerNotReadyError extends Error {
@@ -32,6 +34,9 @@ export type KitadiOrder = {
   amountKz: number;
   originalAmountKz?: number | null;
   studentDiscountPercent?: number | null;
+  discountAmountKz?: number;
+  voucherId?: string | null;
+  voucherCode?: string | null;
   courseSlug: string;
   productTitle: string;
   variantId: string;
@@ -156,6 +161,9 @@ function fromDatabase(row: Record<string, unknown>): KitadiOrder {
     amountKz: row.amount_kz as number,
     originalAmountKz: typeof row.original_amount_kz === "number" ? row.original_amount_kz : null,
     studentDiscountPercent: typeof row.student_discount_percent === "number" ? row.student_discount_percent : null,
+    discountAmountKz: typeof row.discount_amount_kz === "number" ? row.discount_amount_kz : 0,
+    voucherId: typeof row.voucher_id === "string" ? row.voucher_id : null,
+    voucherCode: typeof row.voucher_code === "string" ? row.voucher_code : null,
     courseSlug: row.course_slug as string,
     productTitle: row.product_title as string,
     variantId: row.variant_id as string,
@@ -200,10 +208,13 @@ function toDatabase(order: KitadiOrder) {
   return {
     reference: order.reference,
     amount_kz: order.amountKz,
-    ...(order.studentDiscountPercent != null ? {
-      original_amount_kz: order.originalAmountKz,
-      student_discount_percent: order.studentDiscountPercent,
-    } : {}),
+    ...(order.originalAmountKz != null ? { original_amount_kz: order.originalAmountKz } : {}),
+    ...(order.studentDiscountPercent != null
+      ? { student_discount_percent: order.studentDiscountPercent }
+      : {}),
+    discount_amount_kz: order.discountAmountKz ?? 0,
+    voucher_id: order.voucherId ?? null,
+    voucher_code: order.voucherCode ?? null,
     currency: "AOA",
     course_slug: order.courseSlug,
     product_title: order.productTitle,
@@ -236,6 +247,11 @@ function toDatabasePatch(patch: Partial<KitadiOrder>) {
   const result: Record<string, unknown> = {};
   const columns: [keyof KitadiOrder, string][] = [
     ["amountKz", "amount_kz"],
+    ["originalAmountKz", "original_amount_kz"],
+    ["studentDiscountPercent", "student_discount_percent"],
+    ["discountAmountKz", "discount_amount_kz"],
+    ["voucherId", "voucher_id"],
+    ["voucherCode", "voucher_code"],
     ["courseSlug", "course_slug"],
     ["productTitle", "product_title"],
     ["variantId", "variant_id"],
@@ -566,6 +582,7 @@ export async function setOrderReconciled(
     .eq("reference", normalized)
     .eq("status", "accepted")
     .neq("payment_provider", "manual")
+    .neq("payment_provider", "voucher")
     .select("*")
     .maybeSingle();
 

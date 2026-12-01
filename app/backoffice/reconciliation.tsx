@@ -320,6 +320,9 @@ export function PaymentReconciliationCell({ order }: { order: KitadiOrder }) {
   const [error, setError] = useState("");
 
   if (order.status !== "accepted") return <span className="text-[#b5aca8]">—</span>;
+  if (order.paymentProvider === "voucher") {
+    return <span className="text-[10px] font-semibold text-[#8c6a2c]">Oferta — sem pagamento</span>;
+  }
   if (order.paymentProvider === "manual") {
     return (
       <>
