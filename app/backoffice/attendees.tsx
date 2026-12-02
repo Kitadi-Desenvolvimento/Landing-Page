@@ -7,6 +7,7 @@ import { backofficeKeys, BackofficeRequestError, invalidateBackoffice, queryStal
 import type { DashboardProduct } from "./dashboard-data";
 import { DateField } from "./date-field";
 import { messageFromApiBody } from "../lib/api-error-messages";
+import { formatKzAmount } from "../lib/money";
 
 type Attendee = {
   reference: string;
@@ -410,7 +411,7 @@ function isCheckInResult(
 }
 
 function formatKz(value: number) {
-  return `${new Intl.NumberFormat("pt-AO").format(value)} Kz`;
+  return formatKzAmount(value);
 }
 
 function formatDate(value: string | null) {

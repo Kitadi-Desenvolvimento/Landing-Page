@@ -3,6 +3,7 @@ import "server-only";
 import { createSupabaseAdminClient } from "./supabase/admin";
 import { throwDatabaseError } from "./payments/orders";
 import type { ExpenseCategory } from "./expense-categories";
+import { subtractKzAmounts } from "./money";
 
 export type Expense = {
   id: string;
@@ -112,7 +113,7 @@ function expenseFromDatabase(row: Record<string, unknown>): Expense {
     category: row.category as ExpenseCategory,
     supplier: row.supplier as string,
     description: row.description as string,
-    amountKz: row.amount_kz as number,
+    amountKz: Number(row.amount_kz),
     proofReference: typeof row.proof_reference === "string" ? row.proof_reference : null,
     status: row.status as Expense["status"],
     voidReason: typeof row.void_reason === "string" ? row.void_reason : null,
@@ -127,7 +128,7 @@ function recurringFromDatabase(row: Record<string, unknown>): RecurringExpense {
     category: row.category as ExpenseCategory,
     supplier: row.supplier as string,
     description: row.description as string,
-    amountKz: row.amount_kz as number,
+    amountKz: Number(row.amount_kz),
     dayOfMonth: Number(row.day_of_month),
     startMonth: String(row.start_month).slice(0, 7),
     endMonth: typeof row.end_month === "string" ? row.end_month.slice(0, 7) : null,
@@ -265,7 +266,10 @@ export async function getFinanceData(months = 12): Promise<FinanceData> {
       pendingFixedCount: Number(row.pending_fixed_count),
       checkoutEntriesKz: row.checkout_entries_kz == null ? null : Number(row.checkout_entries_kz),
       manualEntriesKz: row.manual_entries_kz == null ? null : Number(row.manual_entries_kz),
-      resultKz: shown.entriesKz - shown.refundsKz - shown.expensesKz,
+      resultKz: subtractKzAmounts(
+        subtractKzAmounts(shown.entriesKz, shown.refundsKz),
+        shown.expensesKz,
+      ),
       closure,
     } satisfies PeriodSummary;
   });

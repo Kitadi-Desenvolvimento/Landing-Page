@@ -5,6 +5,7 @@ import { touchBackofficeData } from "../../../../lib/read-cache";
 import { listVisibleStaff } from "../../../../lib/staff-profiles";
 import { createSupabaseAdminClient } from "../../../../lib/supabase/admin";
 import { requireAdmin } from "../../../../lib/supabase/require-admin";
+import { minorUnitsToKz, parseKzMinorUnits } from "../../../../lib/money";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,10 +23,11 @@ type ManualOfferUpdate = {
 
 function readAmount(value: unknown) {
   if (value === null || value === "") return null;
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 2_000_000_000) {
+  const minorUnits = parseKzMinorUnits(value);
+  if (minorUnits === null || minorUnits > 200_000_000_000) {
     return undefined;
   }
-  return value;
+  return minorUnitsToKz(minorUnits);
 }
 
 async function readManualOfferUpdate(

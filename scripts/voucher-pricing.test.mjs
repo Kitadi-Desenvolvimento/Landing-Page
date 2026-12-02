@@ -86,3 +86,47 @@ test("vouchers with no eligible product are rejected", () => {
     { ok: false, reason: "not_applicable" },
   );
 });
+
+test("percentage discounts round once to cents and allocate the exact amount", () => {
+  const result = calculateVoucherPrice(
+    {
+      kind: "discount",
+      discountType: "percent",
+      discountValue: 15,
+      productSlug: null,
+      variantId: null,
+    },
+    [
+      { slug: "course-a", variantId: "standard", amountKz: 10.01 },
+      { slug: "course-b", variantId: "default", amountKz: 5 },
+    ],
+  );
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.price.lines.map((line) => line.amountKz), [8.5, 4.26]);
+  assert.equal(result.price.discountAmountKz, 2.25);
+  assert.equal(result.price.amountKz, 12.76);
+});
+
+test("fixed discounts accept cents and preserve line totals", () => {
+  const result = calculateVoucherPrice(
+    {
+      kind: "discount",
+      discountType: "fixed",
+      discountValue: 0.3,
+      productSlug: null,
+      variantId: null,
+    },
+    [
+      { slug: "course-a", variantId: "standard", amountKz: 1 },
+      { slug: "course-b", variantId: "default", amountKz: 2 },
+    ],
+  );
+
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.deepEqual(result.price.lines.map((line) => line.amountKz), [0.9, 1.8]);
+  assert.equal(result.price.discountAmountKz, 0.3);
+  assert.equal(result.price.amountKz, 2.7);
+});

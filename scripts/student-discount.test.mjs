@@ -11,5 +11,5 @@ test("applies 15% below 50,000 Kz and 25% from 50,000 Kz", () => {
 });
 
 test("rounds fractional kwanzas consistently", () => {
-  assert.equal(studentDiscountedAmount(49_999), 42_499);
+  assert.equal(studentDiscountedAmount(49_999), 42_499.15);
 });

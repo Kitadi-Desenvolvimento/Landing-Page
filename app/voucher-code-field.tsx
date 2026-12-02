@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { formatStudentPrice } from "./lib/student-discount";
+import { parseKzMinorUnits } from "./lib/money";
 
 export type VoucherQuote = {
   code: string;
@@ -25,9 +26,9 @@ function isVoucherQuote(value: unknown): value is VoucherQuote {
     typeof result.originalAmountKz === "number" &&
     typeof result.discountAmountKz === "number" &&
     typeof result.amountKz === "number" &&
-    Number.isSafeInteger(result.originalAmountKz) &&
-    Number.isSafeInteger(result.discountAmountKz) &&
-    Number.isSafeInteger(result.amountKz) &&
+    parseKzMinorUnits(result.originalAmountKz) !== null &&
+    parseKzMinorUnits(result.discountAmountKz) !== null &&
+    parseKzMinorUnits(result.amountKz) !== null &&
     result.discountAmountKz > 0 &&
     result.amountKz >= 0
   );

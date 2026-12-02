@@ -6,6 +6,7 @@ import { messageForApiError } from "../lib/api-error-messages";
 import { BackofficeRequestError, backofficeKeys, queryStaleTime } from "../lib/backoffice-query";
 import { objectivePeriodGroupLabel, objectivePeriodPresence } from "../lib/objective-periods";
 import { personInitials, personLabel } from "../lib/person-label";
+import { formatKzAmount } from "../lib/money";
 import type { DashboardSection } from "./dashboard-data";
 
 type ActivityDomain = "objectives" | "commercial" | "payments";
@@ -152,7 +153,7 @@ function comparedWith(current: number, previous: number, label: string, money = 
 }
 
 function formatKz(value: number) {
-  return `${new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 0 }).format(value)} Kz`;
+  return formatKzAmount(value);
 }
 
 const mixColor: Record<string, string> = {

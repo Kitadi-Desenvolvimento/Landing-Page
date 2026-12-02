@@ -14,6 +14,7 @@ import SiteHeader from "../../../site-header";
 import { formatStudentPrice, studentDiscountedAmount, studentDiscountPercent } from "../../../lib/student-discount";
 import StudentVerification, { type VerifiedStudent } from "./student-verification";
 import VoucherCodeField, { type VoucherQuote } from "../../../voucher-code-field";
+import { sumKzAmounts } from "../../../lib/money";
 
 type ChargeDetails = {
   checkoutUrl: string;
@@ -84,7 +85,7 @@ export default function ProductCheckout({
     verifiedStudent ? studentDiscountedAmount(amountKz) : amountKz;
   const total = product.priceAmount === undefined
     ? undefined
-    : priceOf(product.priceAmount) + extras.reduce((sum, item) => sum + priceOf(item.amountKz), 0);
+    : sumKzAmounts([priceOf(product.priceAmount), ...extras.map((item) => priceOf(item.amountKz))]);
   const checkoutTotal = voucherQuote?.amountKz ?? total ?? 0;
 
   function toggleExtra(offer: CrossSellOffer) {

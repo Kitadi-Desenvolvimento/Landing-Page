@@ -1,5 +1,6 @@
 import { offersPublicCheckout } from "../course-data";
 import type { ProductCrossSell, ProductData } from "../product-types";
+import { parseKzMinorUnits } from "./money";
 
 export type CartVariant = {
   id: string;
@@ -31,7 +32,10 @@ export function toCartCatalog(product: ProductData): CartCatalogEntry | null {
   if (!offersPublicCheckout(product)) return null;
   if (product.course) {
     const variants = product.course.variants.filter(
-      (variant) => Number.isSafeInteger(variant.priceAmount) && variant.priceAmount > 0,
+      (variant) => {
+        const amount = parseKzMinorUnits(variant.priceAmount);
+        return amount !== null && amount > 0;
+      },
     );
     if (variants.length === 0) return null;
     return {

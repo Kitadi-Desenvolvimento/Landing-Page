@@ -23,8 +23,12 @@ test("course variants also accept prices at and above 100,000 Kz", () => {
 });
 
 test("checkout continues to reject invalid and unsupported amounts", () => {
-  for (const priceAmount of [0, -1, 1.5, maxProductPriceKz + 1, NaN]) {
+  for (const priceAmount of [0, -1, 1.005, maxProductPriceKz + 1, NaN]) {
     assert.equal(offersPublicCheckout({ checkoutEnabled: true, priceAmount }), false);
   }
   assert.equal(offersPublicCheckout({ checkoutEnabled: true }), false);
+});
+
+test("checkout accepts prices containing cents", () => {
+  assert.equal(offersPublicCheckout({ checkoutEnabled: true, priceAmount: 1.5 }), true);
 });

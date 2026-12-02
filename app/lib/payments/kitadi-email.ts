@@ -1,4 +1,5 @@
 import type { KitadiOrder } from "./orders";
+import { formatKzAmount } from "../money";
 
 type BirdSendResult =
   | { ok: true; messageId: string }
@@ -14,7 +15,7 @@ function escapeHtml(value: string) {
 }
 
 function formatKz(amountKz: number) {
-  return `${new Intl.NumberFormat("pt-AO").format(amountKz)} Kz`;
+  return formatKzAmount(amountKz);
 }
 
 function formatPaidAt(value: string | null) {

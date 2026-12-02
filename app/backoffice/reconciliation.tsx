@@ -10,6 +10,12 @@ import type { Withdrawal } from "../lib/payments/withdrawals";
 import { DateField } from "./date-field";
 import { messageForApiError } from "../lib/api-error-messages";
 import { invalidateBackoffice } from "../lib/backoffice-query";
+import MoneyInput from "./money-input";
+import {
+  formatKzInput,
+  parseKzMinorUnits,
+  subtractKzAmounts,
+} from "../lib/money";
 
 const migrationFile = "20261122000000_add_payment_reconciliation.sql";
 const manualMethods = ["Numerário", "Transferência bancária", "Depósito", "Multicaixa Express", "Outro"];
@@ -101,9 +107,10 @@ function ManualPaymentModal({ products, onClose }: { products: DashboardProduct[
   const variants = product?.data.course?.variants ?? [];
   const [variantId, setVariantId] = useState("");
   const variant = variants.find((item) => item.id === variantId) ?? variants[0];
-  const [amount, setAmount] = useState(
-    String(variants[0]?.priceAmount ?? product?.data.priceAmount ?? ""),
-  );
+  const [amount, setAmount] = useState(() => {
+    const minorUnits = parseKzMinorUnits(variants[0]?.priceAmount ?? product?.data.priceAmount);
+    return minorUnits === null ? "" : formatKzInput(minorUnits);
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -112,13 +119,17 @@ function ManualPaymentModal({ products, onClose }: { products: DashboardProduct[
     const nextVariant = nextProduct?.data.course?.variants[0];
     setSlug(next);
     setVariantId(nextVariant?.id ?? "");
-    setAmount(String(nextVariant?.priceAmount ?? nextProduct?.data.priceAmount ?? ""));
+    const minorUnits = parseKzMinorUnits(nextVariant?.priceAmount ?? nextProduct?.data.priceAmount);
+    setAmount(minorUnits === null ? "" : formatKzInput(minorUnits));
   }
 
   function chooseVariant(next: string) {
     setVariantId(next);
     const price = variants.find((item) => item.id === next)?.priceAmount;
-    if (price) setAmount(String(price));
+    if (price !== undefined) {
+      const minorUnits = parseKzMinorUnits(price);
+      setAmount(minorUnits === null ? "" : formatKzInput(minorUnits));
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -129,7 +140,7 @@ function ManualPaymentModal({ products, onClose }: { products: DashboardProduct[
     const result = await send("/api/backoffice/payments", "POST", {
       courseSlug: slug,
       variantId: variant?.id ?? null,
-      amountKz: Number(amount),
+      amountKz: amount,
       name: form.get("name"),
       email: form.get("email"),
       phone: form.get("phone"),
@@ -168,7 +179,7 @@ function ManualPaymentModal({ products, onClose }: { products: DashboardProduct[
           ) : <div />}
           <label className="text-[11px] font-semibold text-[#514849]">
             Valor recebido (Kz)
-            <input className={inputClass} min="1" onChange={(event) => setAmount(event.target.value)} required step="1" type="number" value={amount} />
+            <MoneyInput className={inputClass} min="1" onChange={(event) => setAmount(event.target.value)} required value={amount} />
           </label>
           <label className="text-[11px] font-semibold text-[#514849]">
             Data do pagamento
@@ -214,7 +225,7 @@ function WithdrawalModal({ onClose }: { onClose: () => void }) {
     setError("");
     const form = new FormData(event.currentTarget);
     const result = await send("/api/backoffice/withdrawals", "POST", {
-      amountKz: Number(form.get("amountKz")),
+      amountKz: form.get("amountKz"),
       withdrawnAt: form.get("withdrawnAt"),
       providerReference: form.get("providerReference"),
     });
@@ -235,7 +246,7 @@ function WithdrawalModal({ onClose }: { onClose: () => void }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-[11px] font-semibold text-[#514849]">
             Valor levantado (Kz)
-            <input className={inputClass} min="1" name="amountKz" required step="1" type="number" />
+            <MoneyInput className={inputClass} min="1" name="amountKz" required />
           </label>
           <label className="text-[11px] font-semibold text-[#514849]">
             Data do levantamento
@@ -455,8 +466,11 @@ export function ReconciliationPanel({
     );
   }
 
-  const available = cashSummary.entriesKz - cashSummary.withdrawalsKz;
-  const reconciledBalance = cashSummary.reconciledEntriesKz - cashSummary.reconciledWithdrawalsKz;
+  const available = subtractKzAmounts(cashSummary.entriesKz, cashSummary.withdrawalsKz);
+  const reconciledBalance = subtractKzAmounts(
+    cashSummary.reconciledEntriesKz,
+    cashSummary.reconciledWithdrawalsKz,
+  );
   const pendingMovements = cashSummary.unreconciledEntriesCount + cashSummary.unreconciledWithdrawalsCount;
 
   return (
@@ -475,7 +489,7 @@ export function ReconciliationPanel({
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <CashStat label="Entradas" note={`Checkout ${formatKz(cashSummary.entriesKz - cashSummary.manualEntriesKz)} · Manual ${formatKz(cashSummary.manualEntriesKz)}`} value={formatKz(cashSummary.entriesKz)} />
+        <CashStat label="Entradas" note={`Checkout ${formatKz(subtractKzAmounts(cashSummary.entriesKz, cashSummary.manualEntriesKz))} · Manual ${formatKz(cashSummary.manualEntriesKz)}`} value={formatKz(cashSummary.entriesKz)} />
         <CashStat label="Levantamentos" note={`${cashSummary.withdrawalsCount} levantamentos activos`} value={formatKz(cashSummary.withdrawalsKz)} />
         <CashStat
           label="Saldo disponível"
@@ -485,7 +499,7 @@ export function ReconciliationPanel({
         />
         <CashStat
           label="Saldo conciliado"
-          note={pendingMovements === 0 ? "Checkout conferido menos levantamentos" : `${pendingMovements} movimentos do checkout por conciliar · diferença ${formatKz(available - reconciledBalance)}`}
+          note={pendingMovements === 0 ? "Checkout conferido menos levantamentos" : `${pendingMovements} movimentos do checkout por conciliar · diferença ${formatKz(subtractKzAmounts(available, reconciledBalance))}`}
           value={formatKz(reconciledBalance)}
         />
       </div>

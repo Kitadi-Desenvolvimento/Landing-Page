@@ -3,6 +3,7 @@ import "server-only";
 import { offersPublicCheckout } from "../../course-data";
 import { getPublishedProductBySlug } from "../products";
 import { studentDiscountedAmount, studentDiscountPercent } from "../student-discount";
+import { parseKzMinorUnits } from "../money";
 
 export type CheckoutRequestItem = {
   slug: string;
@@ -42,7 +43,7 @@ export async function priceCheckoutLines(
     const originalAmountKz = course ? variant?.priceAmount : product.data.priceAmount;
     if (
       originalAmountKz === undefined ||
-      !Number.isSafeInteger(originalAmountKz) ||
+      parseKzMinorUnits(originalAmountKz) === null ||
       originalAmountKz <= 0
     ) {
       return null;

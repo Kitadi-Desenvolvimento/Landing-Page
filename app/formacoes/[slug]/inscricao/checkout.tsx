@@ -17,6 +17,7 @@ import SiteHeader from "../../../site-header";
 import { formatStudentPrice, studentDiscountedAmount, studentDiscountPercent } from "../../../lib/student-discount";
 import StudentVerification, { type VerifiedStudent } from "./student-verification";
 import VoucherCodeField, { type VoucherQuote } from "../../../voucher-code-field";
+import { formatKzAmount, sumKzAmounts } from "../../../lib/money";
 
 type EnrollmentDetails = {
   name: string;
@@ -248,7 +249,7 @@ function PaymentInstructions({
           <div className="flex items-center justify-between gap-4 py-3">
             <dt className="text-sm text-[#716a69]">Valor</dt>
             <dd className="text-right text-base font-semibold text-[#862f3b]">
-              {new Intl.NumberFormat("pt-AO").format(charge.amount)} Kz
+              {formatKzAmount(charge.amount)}
             </dd>
           </div>
           {charge.expiresAt && (
@@ -342,7 +343,7 @@ export default function Checkout({
   const priceOf = (amountKz: number) =>
     verifiedStudent ? studentDiscountedAmount(amountKz) : amountKz;
   const total = variant
-    ? priceOf(variant.priceAmount) + extras.reduce((sum, item) => sum + priceOf(item.amountKz), 0)
+    ? sumKzAmounts([priceOf(variant.priceAmount), ...extras.map((item) => priceOf(item.amountKz))])
     : undefined;
   const checkoutTotal = voucherQuote?.amountKz ?? total ?? 0;
 

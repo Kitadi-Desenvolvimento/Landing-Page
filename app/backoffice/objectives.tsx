@@ -20,6 +20,8 @@ import {
   type ReportPeriod,
 } from "../lib/objective-periods";
 import type { ObjectiveProduct, ObjectiveCollaborator as SimpleCollaborator } from "../lib/objective-products";
+import MoneyInput from "./money-input";
+import { formatKzAmount, minorUnitsToKz, parseKzMinorUnits } from "../lib/money";
 import { messageForApiError, messageFromApiBody } from "../lib/api-error-messages";
 import { DateField } from "./date-field";
 import { personLabel } from "../lib/person-label";
@@ -1561,12 +1563,20 @@ function ObjectiveEditor({
                   </label>
                   <label className="block text-[10px] font-semibold text-[#817773]">
                     Meta
-                    <input
-                      className="mt-1 min-h-10 w-full rounded-xl border border-[#e9e3e0] bg-white px-3 text-[12px] text-[#302829]"
-                      onChange={(event) => setDraftKeyResults((current) => current?.map((entry, entryIndex) => entryIndex === index ? { ...entry, target: event.target.value } : entry) ?? null)}
-                      type="number"
-                      value={item.target}
-                    />
+                    {item.valueType === "currency" ? (
+                      <MoneyInput
+                        className="mt-1 min-h-10 w-full rounded-xl border border-[#e9e3e0] bg-white px-3 text-[12px] text-[#302829]"
+                        onChange={(event) => setDraftKeyResults((current) => current?.map((entry, entryIndex) => entryIndex === index ? { ...entry, target: event.target.value } : entry) ?? null)}
+                        value={item.target}
+                      />
+                    ) : (
+                      <input
+                        className="mt-1 min-h-10 w-full rounded-xl border border-[#e9e3e0] bg-white px-3 text-[12px] text-[#302829]"
+                        onChange={(event) => setDraftKeyResults((current) => current?.map((entry, entryIndex) => entryIndex === index ? { ...entry, target: event.target.value } : entry) ?? null)}
+                        type="number"
+                        value={item.target}
+                      />
+                    )}
                   </label>
                   <label className="block text-[10px] font-semibold text-[#817773]">
                     {valueTypeLabels[item.valueType]}
@@ -1664,17 +1674,27 @@ function ObjectiveValueInput({
   return (
     <label className="mt-3 block text-[10px] font-semibold text-[#817773]">
       {label}{unit ? ` (${unit})` : type === "percentage" ? " (%)" : ""}
-      <input
-        className={common}
-        defaultValue={value === undefined ? initialValue : undefined}
-        max={type === "percentage" ? 100 : undefined}
-        min={type === "percentage" ? 0 : undefined}
-        name={name}
-        onChange={(event) => onChange?.(event.target.value)}
-        step={type === "text" || type === "date" ? undefined : "any"}
-        type={inputType}
-        value={value}
-      />
+      {type === "currency" ? (
+        <MoneyInput
+          className={common}
+          defaultValue={value === undefined ? initialValue : undefined}
+          name={name}
+          onChange={(event) => onChange?.(event.target.value)}
+          value={value}
+        />
+      ) : (
+        <input
+          className={common}
+          defaultValue={value === undefined ? initialValue : undefined}
+          max={type === "percentage" ? 100 : undefined}
+          min={type === "percentage" ? 0 : undefined}
+          name={name}
+          onChange={(event) => onChange?.(event.target.value)}
+          step={type === "text" || type === "date" ? undefined : "any"}
+          type={inputType}
+          value={value}
+        />
+      )}
     </label>
   );
 }
@@ -1703,7 +1723,10 @@ function parseInputValue(
 ): { valid: true; value: unknown } | { valid: false; error: string } {
   if (type === "number" || type === "percentage" || type === "currency") {
     if (!input.trim()) return { valid: false, error: "Indique um valor numérico." };
-    const number = Number(input);
+    const minorUnits = type === "currency" ? parseKzMinorUnits(input) : null;
+    const number = type === "currency"
+      ? minorUnits === null ? Number.NaN : minorUnitsToKz(minorUnits)
+      : Number(input);
     if (!Number.isFinite(number)) return { valid: false, error: "Indique um número válido." };
     if (type === "percentage" && (number < 0 || number > 100)) {
       return { valid: false, error: "A percentagem deve estar entre 0 e 100." };
@@ -2216,6 +2239,7 @@ function periodTypeLabel(type: ObjectivePeriodType) {
 function displayValue(value: unknown, type: ObjectiveValueType, unit: string) {
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "number") {
+    if (type === "currency" && !unit) return formatKzAmount(value);
     const number = new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 2 }).format(value);
     if (type === "percentage") return `${number}%`;
     return unit ? `${number} ${unit}` : type === "currency" ? `${number} Kz` : number;

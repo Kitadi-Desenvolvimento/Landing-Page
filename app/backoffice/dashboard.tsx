@@ -4,7 +4,6 @@ import Image from "next/image";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BackofficeRequestError, backofficeKeys, invalidateBackoffice, queryStaleTime } from "../lib/backoffice-query";
-import { maxProductPriceKz } from "../course-data";
 import InviteAdminForm from "./invite-admin-form";
 import SignOutButton from "./sign-out-button";
 import Attendees from "./attendees";
@@ -41,6 +40,13 @@ import { messageFromApiBody } from "../lib/api-error-messages";
 import { followUpAfterStageChange } from "../lib/commercial-stage";
 import BlockDialog from "./block-dialog";
 import VoucherManager from "./vouchers";
+import MoneyInput from "./money-input";
+import {
+  formatKzInput,
+  minorUnitsToKz,
+  parseKzMinorUnits,
+  sumKzAmounts,
+} from "../lib/money";
 
 const sectionTitles: Record<DashboardSection, { title: string; subtitle: string }> = {
   overview: { title: "Visão geral", subtitle: "Uma leitura rápida da actividade da Kitadi." },
@@ -584,9 +590,9 @@ function Commercial({ products, focusId = null, focusNonce = 0 }: { products: Da
   const openCount = opportunities.filter(isOpen).length;
   const convertedCount = opportunities.filter((item) => item.stage === "converted").length;
   const lostCount = opportunities.filter((item) => item.stage === "lost").length;
-  const potentialAmount = opportunities
-    .filter(isOpen)
-    .reduce((sum, item) => sum + (item.amount_kz ?? 0), 0);
+  const potentialAmount = sumKzAmounts(
+    opportunities.filter(isOpen).map((item) => item.amount_kz ?? 0),
+  );
   const dueFollowUps = opportunities
     .filter((item) => followUpState(item) !== null)
     .sort((a, b) => Date.parse(a.follow_up_at ?? "") - Date.parse(b.follow_up_at ?? ""));
@@ -845,10 +851,9 @@ function Commercial({ products, focusId = null, focusNonce = 0 }: { products: Da
       <div className={`grid gap-4 ${showLost ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
         {visibleStages.map((stage) => {
           const cards = groupCommercialCards(visibleOpportunities, stage.id);
-          const amount = cards.reduce(
-            (sum, card) => sum + card.opportunities.reduce((total, item) => total + (item.amount_kz ?? 0), 0),
-            0,
-          );
+          const amount = sumKzAmounts(cards.flatMap((card) =>
+            card.opportunities.map((item) => item.amount_kz ?? 0),
+          ));
           return (
             <section
               className={`min-w-0 rounded-[20px] border p-3 transition-colors ${
@@ -881,7 +886,7 @@ function Commercial({ products, focusId = null, focusNonce = 0 }: { products: Da
                 {cards.map((card) => {
                   const item = card.opportunities[0];
                   const stageItem = card.opportunities.find((entry) => entry.next_step) ?? item;
-                  const cardAmount = card.opportunities.reduce((sum, current) => sum + (current.amount_kz ?? 0), 0);
+                  const cardAmount = sumKzAmounts(card.opportunities.map((current) => current.amount_kz ?? 0));
                   return (
                   <button
                     aria-label={`${commercialPersonName(item)}, arrastar para outra etapa ou abrir detalhes`}
@@ -1236,7 +1241,13 @@ function CommercialCreateModal({
     const form = new FormData(event.currentTarget);
     const selectedProduct = products.find((product) => product.slug === form.get("productSlug"));
     const amountValue = String(form.get("amountKz") ?? "").trim();
-    const amountKz = amountValue ? Number(amountValue) : null;
+    const amountMinorUnits = amountValue ? parseKzMinorUnits(amountValue) : null;
+    if (amountValue && amountMinorUnits === null) {
+      setSaving(false);
+      setError("Indique um valor válido em Kz, com até duas casas decimais.");
+      return;
+    }
+    const amountKz = amountMinorUnits === null ? null : minorUnitsToKz(amountMinorUnits);
     const followUpValue = String(form.get("followUpAt") ?? "");
     const followUpAt = followUpValue ? localInputToIso(followUpValue) : null;
     if (followUpValue && !followUpAt) {
@@ -1338,7 +1349,7 @@ function CommercialCreateModal({
             </label>
             <label className="text-[11px] font-semibold text-[#514849]">
               Valor potencial (Kz)
-              <input className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" min="0" name="amountKz" step="1" type="number" />
+              <MoneyInput className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" min="0" name="amountKz" />
             </label>
             <label className="text-[11px] font-semibold text-[#514849]">
               Próximo contacto
@@ -1389,7 +1400,11 @@ function CommercialDetailsModal({
   const [ownerId, setOwnerId] = useState(opportunity.contact.owner_id ?? "");
   const canEditOffer = opportunity.source === "manual" && !opportunity.payment_reference;
   const [productSlug, setProductSlug] = useState(opportunity.product_slug ?? "");
-  const [amountKz, setAmountKz] = useState(opportunity.amount_kz === null ? "" : String(opportunity.amount_kz));
+  const [amountKz, setAmountKz] = useState(() => {
+    if (opportunity.amount_kz === null) return "";
+    const minorUnits = parseKzMinorUnits(opportunity.amount_kz);
+    return minorUnits === null ? String(opportunity.amount_kz) : formatKzInput(minorUnits);
+  });
   const [history, setHistory] = useState<CommercialHistory[]>([]);
   const [detailOpportunities, setDetailOpportunities] = useState(contactOpportunities);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -1446,12 +1461,13 @@ function CommercialDetailsModal({
       followUpState(opportunity) !== null,
     );
     const amountValue = amountKz.trim();
-    const parsedAmount = amountValue ? Number(amountValue) : null;
+    const amountMinorUnits = amountValue ? parseKzMinorUnits(amountValue) : null;
+    const parsedAmount = amountMinorUnits === null ? null : minorUnitsToKz(amountMinorUnits);
     if (
       canEditOffer &&
-      (parsedAmount !== null && (!Number.isSafeInteger(parsedAmount) || parsedAmount < 0 || parsedAmount > 2_000_000_000))
+      (amountValue !== "" && (amountMinorUnits === null || amountMinorUnits < 0 || amountMinorUnits > 200_000_000_000))
     ) {
-      setError("Indique o valor em Kz, sem cêntimos, ou deixe o campo vazio.");
+      setError("Indique um valor válido em Kz, com até dois cêntimos, ou deixe o campo vazio.");
       return;
     }
     const selectedProduct = products.find((product) => product.slug === productSlug);
@@ -1616,7 +1632,7 @@ function CommercialDetailsModal({
                 </label>
                 <label className="text-[11px] font-semibold text-[#514849]">
                   Valor potencial (Kz)
-                  <input className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" inputMode="numeric" min="0" onChange={(event) => setAmountKz(event.target.value)} step="1" type="number" value={amountKz} />
+                  <MoneyInput className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" min="0" onChange={(event) => setAmountKz(event.target.value)} value={amountKz} />
                 </label>
               </>
             ) : null}
@@ -1876,7 +1892,7 @@ function Products({
     ? Object.values(productSales).reduce((total, item) => total + item.sales, 0)
     : null;
   const totalRevenue = productSales
-    ? Object.values(productSales).reduce((total, item) => total + item.revenueKz, 0)
+    ? sumKzAmounts(Object.values(productSales).map((item) => item.revenueKz))
     : null;
   const totalViews = productAnalytics
     ? Object.values(productAnalytics).reduce((total, item) => total + item.views, 0)
@@ -2045,11 +2061,11 @@ function ProductEditor({
       priceAmount:
         String(form.get("priceAmount") ?? "").trim() === ""
           ? null
-          : Number(form.get("priceAmount")),
+          : form.get("priceAmount"),
       variants:
         product?.data.course?.variants.map((variant) => ({
           id: variant.id,
-          priceAmount: Number(form.get(`variantPrice_${variant.id}`)),
+          priceAmount: form.get(`variantPrice_${variant.id}`),
         })) ?? [],
     };
 
@@ -2272,15 +2288,12 @@ function ProductPriceField({
   return (
     <label className="block text-[11px] font-semibold text-[#5e5552]">
       {label}
-      <input
+      <MoneyInput
         className="mt-1.5 min-h-10 w-full rounded-xl border border-[#e9e3e0] px-3 text-[12px] font-normal outline-none focus:border-[#ae7d32]"
         defaultValue={defaultValue}
-        max={maxProductPriceKz}
         min={0}
         name={name}
         required={required}
-        step={1}
-        type="number"
       />
     </label>
   );

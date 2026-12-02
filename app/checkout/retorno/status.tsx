@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { kitadiWhatsAppNumber } from "../../course-data";
+import { formatKzAmount } from "../../lib/money";
 
 type PaymentPhase = "pending" | "accepted" | "rejected";
 
@@ -331,7 +332,7 @@ function PaymentTicketCard({
             <TicketField label="Participante" value={ticket.customerName} />
             <TicketField label="Variante" value={ticket.variantLabel} />
             <TicketField label="Referência" value={reference} />
-            <TicketField label={ticket.isVoucher ? "Valor da oferta" : "Valor"} value={`${new Intl.NumberFormat("pt-AO").format(ticket.amountKz)} Kz`} />
+            <TicketField label={ticket.isVoucher ? "Valor da oferta" : "Valor"} value={formatKzAmount(ticket.amountKz)} />
             <TicketField
               label="Data de confirmação"
               value={ticket.paidAt ? new Date(ticket.paidAt).toLocaleString("pt-AO") : "Confirmado"}

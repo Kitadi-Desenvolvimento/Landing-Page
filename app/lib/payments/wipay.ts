@@ -4,6 +4,7 @@ import {
   releaseWipaySignatureTokenRefresh,
   saveWipaySignatureToken,
 } from "./wipay-signature-token-store";
+import { minorUnitsToKzDecimal, parseKzMinorUnits } from "../money";
 
 type WipayScope = "payment" | "signature";
 
@@ -178,6 +179,10 @@ export async function createWipayHostedPayment(input: {
   successUrl: string;
   failureUrl: string;
 }): Promise<{ checkoutUrl: string }> {
+  const amountMinorUnits = parseKzMinorUnits(input.amountKz);
+  if (amountMinorUnits === null || amountMinorUnits <= 0) {
+    throw new WipayError("invalid_amount", "O valor do pagamento não é válido.");
+  }
   const config = getConfig();
   const token = await getAccessToken("payment");
   let response: Response;
@@ -190,7 +195,7 @@ export async function createWipayHostedPayment(input: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        amount: String(input.amountKz),
+        amount: minorUnitsToKzDecimal(amountMinorUnits),
         currency: "aoa",
         customer: input.customer,
         reference_id: input.reference,

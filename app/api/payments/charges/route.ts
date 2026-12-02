@@ -26,6 +26,7 @@ import {
   isWipayConfigured,
   WipayError,
 } from "../../../lib/payments/wipay";
+import { parseKzMinorUnits, subtractKzAmounts, sumKzAmounts } from "../../../lib/money";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -129,7 +130,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const originalAmountKz = pricedLines.reduce((sum, line) => sum + line.originalAmountKz, 0);
+  const originalAmountKz = sumKzAmounts(pricedLines.map((line) => line.originalAmountKz));
   let lines = pricedLines;
   let voucherId: string | null = null;
   let voucherDiscountAmountKz = 0;
@@ -163,7 +164,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const amountKz = lines.reduce((sum, line) => sum + line.amountKz, 0);
+  const amountKz = sumKzAmounts(lines.map((line) => line.amountKz));
   const discountPercent = applyStudentDiscount && lines.every((line) => line.discountPercent === lines[0]?.discountPercent)
     ? lines[0]?.discountPercent ?? null
     : null;
@@ -176,14 +177,14 @@ export async function POST(request: Request) {
       variantLabel: line.variantLabel,
       amountKz: line.amountKz,
       originalAmountKz: line.originalAmountKz,
-      discountAmountKz: line.originalAmountKz - line.amountKz,
+      discountAmountKz: subtractKzAmounts(line.originalAmountKz, line.amountKz),
     }))
     : undefined;
   const editions = [...new Set(lines.map((line) => line.edition))];
 
   if (
     !first ||
-    !Number.isSafeInteger(amountKz) ||
+    parseKzMinorUnits(amountKz) === null ||
     !name ||
     !email ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
@@ -228,7 +229,7 @@ export async function POST(request: Request) {
         reference,
         email: email ?? "",
         discountAmountKz: voucherDiscountAmountKz,
-        subtotalKz: pricedLines.reduce((sum, line) => sum + line.amountKz, 0),
+        subtotalKz: sumKzAmounts(pricedLines.map((line) => line.amountKz)),
       });
     } catch (error) {
       if (error instanceof VoucherUnavailableError) {
@@ -247,7 +248,7 @@ export async function POST(request: Request) {
       originalAmountKz: applyStudentDiscount || voucherCode ? originalAmountKz : null,
       studentDiscountPercent: discountPercent,
       discountAmountKz: applyStudentDiscount
-        ? originalAmountKz - amountKz
+        ? subtractKzAmounts(originalAmountKz, amountKz)
         : voucherDiscountAmountKz,
       voucherId,
       voucherCode,
@@ -372,7 +373,7 @@ export async function POST(request: Request) {
       reference,
       amount: amountKz,
       originalAmount: originalAmountKz,
-      discountAmount: voucherDiscountAmountKz || (applyStudentDiscount ? originalAmountKz - amountKz : 0),
+      discountAmount: voucherDiscountAmountKz || (applyStudentDiscount ? subtractKzAmounts(originalAmountKz, amountKz) : 0),
       currency: "AOA",
       expiresAt: null,
     },

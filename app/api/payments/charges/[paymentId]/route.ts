@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseKitadiOrderId } from "../../../../course-data";
+import { parseKzMinorUnits } from "../../../../lib/money";
 
 const apiBaseUrl = "https://api.bluelemon.ao/v1";
 const uuidPattern =
@@ -91,7 +92,7 @@ export async function GET(
     !variant ||
     !uuidPattern.test(orderIdSuffix) ||
     !Number.isSafeInteger(amountMinor) ||
-    amountMinor !== variant.priceAmount * 100 ||
+    amountMinor !== parseKzMinorUnits(variant.priceAmount) ||
     result.currency !== "AOA" ||
     ![
       "requires_method",

@@ -16,6 +16,8 @@ import {
 import { ScrollTable } from "./scroll-table";
 import { expenseCategories, expenseCategoryLabel } from "../lib/expense-categories";
 import type { Expense, FinanceData, PeriodSummary, RecurringExpense } from "../lib/finance";
+import MoneyInput from "./money-input";
+import { formatKzInput, parseKzMinorUnits, sumKzAmounts } from "../lib/money";
 
 const migrationFile = "20261122020000_add_finance_closing_and_expenses.sql";
 
@@ -290,7 +292,7 @@ function ExpenseModal({ onClose }: { onClose: () => void }) {
     const result = await send("/api/backoffice/expenses", "POST", {
       spentOn: form.get("spentOn"),
       category: form.get("category"),
-      amountKz: Number(form.get("amountKz")),
+      amountKz: form.get("amountKz"),
       supplier: form.get("supplier"),
       description: form.get("description"),
       proofReference: form.get("proofReference"),
@@ -322,7 +324,7 @@ function ExpenseModal({ onClose }: { onClose: () => void }) {
           </label>
           <label className="text-[11px] font-semibold text-[#514849]">
             Valor (Kz)
-            <input className={inputClass} min="1" name="amountKz" required step="1" type="number" />
+            <MoneyInput className={inputClass} min="1" name="amountKz" required />
           </label>
           <label className="text-[11px] font-semibold text-[#514849]">
             Fornecedor
@@ -405,7 +407,7 @@ function RecurringModal({ onClose }: { onClose: () => void }) {
     const form = new FormData(event.currentTarget);
     const result = await send("/api/backoffice/recurring-expenses", "POST", {
       category: form.get("category"),
-      amountKz: Number(form.get("amountKz")),
+      amountKz: form.get("amountKz"),
       dayOfMonth: Number(form.get("dayOfMonth")),
       startMonth: form.get("startMonth"),
       supplier: form.get("supplier"),
@@ -434,7 +436,7 @@ function RecurringModal({ onClose }: { onClose: () => void }) {
           </label>
           <label className="text-[11px] font-semibold text-[#514849]">
             Valor mensal (Kz)
-            <input className={inputClass} min="1" name="amountKz" required step="1" type="number" />
+            <MoneyInput className={inputClass} min="1" name="amountKz" required />
           </label>
           <label className="text-[11px] font-semibold text-[#514849]">
             Dia do mês
@@ -482,7 +484,7 @@ function LaunchModal({ finance, onClose }: { finance: FinanceData; onClose: () =
     setError("");
     const result = await send("/api/backoffice/recurring-expenses/launch", "POST", {
       month,
-      items: due.map((item) => ({ id: item.id, amountKz: Number(amounts[item.id] ?? item.amountKz) })),
+      items: due.map((item) => ({ id: item.id, amountKz: amounts[item.id] ?? item.amountKz })),
     });
     setSaving(false);
     if (result.error) return setError(result.error);
@@ -515,15 +517,13 @@ function LaunchModal({ finance, onClose }: { finance: FinanceData; onClose: () =
                 <p className="truncate text-[11px] font-semibold text-[#4a4141]">{item.description}</p>
                 <p className="truncate text-[10px] text-[#968c88]">{item.supplier} · {expenseCategoryLabel(item.category)}</p>
               </div>
-              <input
+              <MoneyInput
                 aria-label={`Valor de ${item.description}`}
                 className="h-10 w-full rounded-xl border border-[#e7e1df] bg-white px-3 text-[12px]"
                 min="1"
                 onChange={(event) => setAmounts((current) => ({ ...current, [item.id]: event.target.value }))}
                 required
-                step="1"
-                type="number"
-                value={amounts[item.id] ?? String(item.amountKz)}
+                value={amounts[item.id] ?? formatKzInput(parseKzMinorUnits(item.amountKz) ?? 0)}
               />
             </div>
           ))}
@@ -589,9 +589,9 @@ function RecurringRow({ item }: { item: RecurringExpense }) {
               defaultValue={String(item.amountKz)}
               label="Valor mensal (Kz)"
               onClose={() => setModal(null)}
-              onSubmit={(value) => patch({ amountKz: Number(value) })}
+              onSubmit={(value) => patch({ amountKz: value })}
               submitLabel="Guardar valor"
-              type="number"
+              type="money"
             />
           </ModalShell>
         ) : null}
@@ -628,7 +628,7 @@ function SingleFieldForm({
   onSubmit,
 }: {
   label: string;
-  type: "number" | "month";
+  type: "money" | "month";
   defaultValue: string;
   min?: string;
   submitLabel: string;
@@ -656,7 +656,7 @@ function SingleFieldForm({
         {type === "month" ? (
           <DateField autoFocus className={inputClass} defaultValue={defaultValue} min={min} mode="month" name="value" required />
         ) : (
-          <input autoFocus className={inputClass} defaultValue={defaultValue} min="1" name="value" required step="1" type="number" />
+          <MoneyInput autoFocus className={inputClass} defaultValue={defaultValue} min="1" name="value" required />
         )}
       </label>
       <FormFooter error={error} onClose={onClose} saving={saving} submitLabel={submitLabel} />
@@ -671,14 +671,14 @@ export function ExpensesPanel({ finance, ready }: { finance: FinanceData | null;
   if (!ready || !finance) return <NotMigrated />;
 
   const currentMonth = todayInLuanda().slice(0, 7);
-  const thisMonth = finance.expenses
+  const thisMonth = sumKzAmounts(finance.expenses
     .filter((expense) => expense.status === "active" && expense.spentOn.startsWith(currentMonth))
-    .reduce((total, expense) => total + expense.amountKz, 0);
+    .map((expense) => expense.amountKz));
   const pendingFixed = finance.periods
     .filter((period) => !period.closure && period.month <= currentMonth)
     .reduce((total, period) => total + period.pendingFixedCount, 0);
   const activeFixed = finance.recurring.filter((item) => isDue(item, currentMonth));
-  const fixedMonthly = activeFixed.reduce((total, item) => total + item.amountKz, 0);
+  const fixedMonthly = sumKzAmounts(activeFixed.map((item) => item.amountKz));
   const visible = finance.expenses.filter((expense) =>
     filter === "all" ? true : filter === "fixed" ? Boolean(expense.recurringExpenseId) : !expense.recurringExpenseId,
   );

@@ -25,6 +25,7 @@ import StudentVerification, {
   type VerifiedStudent,
 } from "../formacoes/[slug]/inscricao/student-verification";
 import VoucherCodeField, { type VoucherQuote } from "../voucher-code-field";
+import { sumKzAmounts } from "../lib/money";
 
 function subscribe(callback: () => void) {
   window.addEventListener(CART_EVENT, callback);
@@ -114,10 +115,9 @@ export default function CartView({
   }), [catalog, stored]);
 
   const payable = lines.filter((line) => line.available);
-  const total = payable.reduce(
-    (sum, line) => sum + (verifiedStudent ? studentDiscountedAmount(line.amountKz) : line.amountKz),
-    0,
-  );
+  const total = sumKzAmounts(payable.map((line) =>
+    verifiedStudent ? studentDiscountedAmount(line.amountKz) : line.amountKz,
+  ));
   const checkoutTotal = voucherQuote?.amountKz ?? total;
   const source = catalog.find((item) => item.slug === payable[0]?.slug);
   const suggestions = (source ? resolveCrossSell(source, catalog) : [])

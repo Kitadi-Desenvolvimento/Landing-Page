@@ -18,7 +18,7 @@ export type Withdrawal = {
 function fromDatabase(row: Record<string, unknown>): Withdrawal {
   return {
     id: row.id as string,
-    amountKz: row.amount_kz as number,
+    amountKz: Number(row.amount_kz),
     withdrawnAt: row.withdrawn_at as string,
     providerReference: row.provider_reference as string,
     status: row.status as Withdrawal["status"],

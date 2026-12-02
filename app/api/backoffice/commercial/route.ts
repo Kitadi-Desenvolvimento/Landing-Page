@@ -5,6 +5,7 @@ import { touchBackofficeData } from "../../../lib/read-cache";
 import { listVisibleStaff } from "../../../lib/staff-profiles";
 import { createSupabaseAdminClient } from "../../../lib/supabase/admin";
 import { requireAdmin } from "../../../lib/supabase/require-admin";
+import { minorUnitsToKz, parseKzMinorUnits } from "../../../lib/money";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -177,7 +178,11 @@ export async function POST(request: NextRequest) {
       : typeof rawOwner === "string" && uuidPattern.test(rawOwner)
         ? rawOwner
         : undefined;
-  const amount = body.opportunity.amountKz;
+  const rawAmount = body.opportunity.amountKz;
+  const amountMinorUnits = rawAmount === null || rawAmount === undefined
+    ? null
+    : parseKzMinorUnits(rawAmount);
+  const amount = amountMinorUnits === null ? null : minorUnitsToKz(amountMinorUnits);
 
   if (
     (contactType !== "person" && contactType !== "company") ||
@@ -201,8 +206,8 @@ export async function POST(request: NextRequest) {
     (productSlug !== null && !slugPattern.test(productSlug)) ||
     !title &&
       !(productTitle && productTitle.length > 0) ||
-    (amount !== null && amount !== undefined &&
-      (!Number.isSafeInteger(amount) || (amount as number) < 0 || (amount as number) > 2_000_000_000)) ||
+    (rawAmount !== null && rawAmount !== undefined &&
+      (amountMinorUnits === null || amountMinorUnits > 200_000_000_000)) ||
     (followUpAt !== null && (Number.isNaN(Date.parse(followUpAt)) || !followUpAt.endsWith("Z")))
   ) {
     return NextResponse.json({ error: "invalid_contact" }, { status: 400 });

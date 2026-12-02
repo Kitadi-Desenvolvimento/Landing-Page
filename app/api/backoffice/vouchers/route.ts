@@ -5,6 +5,7 @@ import { errorResponse, readAdminJson, readText } from "../../../lib/backoffice-
 import { getPublishedProductBySlug } from "../../../lib/products";
 import { createSupabaseAdminClient } from "../../../lib/supabase/admin";
 import { requireAdmin } from "../../../lib/supabase/require-admin";
+import { minorUnitsToKz, parseKzMinorUnits } from "../../../lib/money";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -153,9 +154,15 @@ export async function POST(request: NextRequest) {
     discountType = body.discountType === "percent" || body.discountType === "fixed"
       ? body.discountType
       : null;
-    discountValue = typeof body.discountValue === "number" && Number.isSafeInteger(body.discountValue)
-      ? body.discountValue
-      : null;
+    if (discountType === "percent") {
+      discountValue = typeof body.discountValue === "number" &&
+        Number.isSafeInteger(body.discountValue)
+        ? body.discountValue
+        : null;
+    } else if (discountType === "fixed") {
+      const minorUnits = parseKzMinorUnits(body.discountValue);
+      discountValue = minorUnits === null ? null : minorUnitsToKz(minorUnits);
+    }
     if (
       !discountType ||
       !discountValue ||

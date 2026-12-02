@@ -11,6 +11,7 @@
     "test:student-discount": "node --experimental-strip-types --test scripts/student-discount.test.mjs",
     "test:ceu-api": "node --experimental-strip-types --test scripts/ceu-api.test.mjs",
     "test:checkout-price": "node --experimental-strip-types --test scripts/checkout-price.test.mjs",
+    "test:money": "node --experimental-strip-types --test scripts/money.test.mjs",
     "test:voucher-pricing": "node --experimental-strip-types --test scripts/voucher-pricing.test.mjs",
     "test:objectives": "node --experimental-strip-types --test scripts/objectives.test.mjs",
     "test:commercial": "node --experimental-strip-types --test scripts/commercial-stage.test.mjs",

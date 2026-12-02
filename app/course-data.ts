@@ -1,3 +1,5 @@
+import { parseKzMinorUnits } from "./lib/money.ts";
+
 export type CourseVariant = {
   id: string;
   label: string;
@@ -673,10 +675,10 @@ export const kitadiWhatsAppNumber = "244936250151";
 export const maxProductPriceKz = 2_000_000_000;
 
 function isValidCheckoutPrice(amount: number | undefined) {
-  return typeof amount === "number" &&
-    Number.isSafeInteger(amount) &&
-    amount > 0 &&
-    amount <= maxProductPriceKz;
+  const minorUnits = parseKzMinorUnits(amount);
+  return minorUnits !== null &&
+    minorUnits > 0 &&
+    minorUnits <= maxProductPriceKz * 100;
 }
 
 export function offersCheckout(course: Course) {

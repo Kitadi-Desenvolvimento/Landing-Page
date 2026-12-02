@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { requireAdmin } from "./supabase/require-admin";
+import { minorUnitsToKz, parseKzMinorUnits } from "./money";
 
 type AdminJsonResult =
   | { ok: true; user: User; body: Record<string, unknown> }
@@ -56,12 +57,11 @@ export function readText(value: unknown, maxLength: number) {
 }
 
 export function readAmountKz(value: unknown) {
-  return typeof value === "number" &&
-    Number.isSafeInteger(value) &&
-    value > 0 &&
-    value <= 1_000_000_000
-    ? value
-    : null;
+  const minorUnits = parseKzMinorUnits(value);
+  if (minorUnits === null || minorUnits <= 0 || minorUnits > 100_000_000_000) {
+    return null;
+  }
+  return minorUnitsToKz(minorUnits);
 }
 
 /**

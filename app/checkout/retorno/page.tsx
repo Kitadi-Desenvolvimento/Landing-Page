@@ -5,6 +5,7 @@ import {
 } from "../../lib/payments/orders";
 import { getProductEbook } from "../../lib/ebooks";
 import { getProductBySlugForDelivery } from "../../lib/products";
+import { formatKzAmount } from "../../lib/money";
 import PaymentStatus from "./status";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export default async function CheckoutReturnPage({
               Referência{" "}
               <span className="font-medium text-[#211d1e]">{order.reference}</span>
               {" · "}
-              {new Intl.NumberFormat("pt-AO").format(order.amountKz)} Kz
+              {formatKzAmount(order.amountKz)}
             </p>
           )}
           <div className="mt-6 flex flex-wrap gap-3">

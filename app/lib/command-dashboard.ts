@@ -1,4 +1,5 @@
 import "server-only";
+import { formatKzAmount, roundKzAmount, sumKzAmounts } from "./money";
 
 import {
   objectivePeriodEnd,
@@ -224,6 +225,7 @@ function formatMeasure(value: unknown, measure?: { value_type: string; unit: str
   if (numeric !== null) {
     const number = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2 }).format(numeric);
     if (measure?.value_type === "percentage") return `${number}%`;
+    if (measure?.value_type === "currency" && !measure.unit) return formatKzAmount(numeric);
     if (measure?.value_type === "currency") return `${number} Kz`;
     return measure?.unit ? `${number} ${measure.unit}` : number;
   }
@@ -265,10 +267,14 @@ function monthLabel(date: string) {
 }
 
 function sumBetween(orders: OrderRow[], start: string, end: string) {
-  return orders.reduce((sum, order) => {
-    const day = orderDay(order);
-    return day >= start && day < end ? sum + Number(order.amount_kz ?? 0) : sum;
-  }, 0);
+  return sumKzAmounts(
+    orders
+      .filter((order) => {
+        const day = orderDay(order);
+        return day >= start && day < end;
+      })
+      .map((order) => Number(order.amount_kz ?? 0)),
+  );
 }
 
 function buildRevenueSeries(period: CommandPeriod, fromDate: string, toDate: string, orders: OrderRow[]) {
@@ -308,7 +314,7 @@ function buildRevenueSeries(period: CommandPeriod, fromDate: string, toDate: str
 }
 
 function formatKz(value: number) {
-  return `${new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 0 }).format(value)} Kz`;
+  return formatKzAmount(value);
 }
 
 type ActivityDomain = "objectives" | "commercial" | "payments";
@@ -725,7 +731,7 @@ export async function buildCommandDashboard(input: {
     );
     return {
       count: matching.length,
-      amount: matching.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0),
+      amount: sumKzAmounts(matching.map((order) => Number(order.amount_kz ?? 0))),
     };
   };
 
@@ -751,7 +757,7 @@ export async function buildCommandDashboard(input: {
         const expected = target * elapsedFraction(objective.period_type, objective.period_start, end);
         const shown = metric.value_type === "currency" ? formatKz(actual) : String(actual);
         const goal = metric.value_type === "currency" ? formatKz(target) : String(target);
-        const expectedShown = metric.value_type === "currency" ? formatKz(Math.round(expected)) : String(Math.round(expected));
+        const expectedShown = metric.value_type === "currency" ? formatKz(roundKzAmount(expected)) : String(Math.round(expected));
         paceDetail = metric.value_type === "currency"
           ? `Já entrou ${shown} de ${goal}. Nesta altura já deviam ser cerca de ${expectedShown}.`
           : `Feitos ${shown} de ${goal}. Nesta altura já deviam ser cerca de ${expectedShown}.`;
@@ -795,7 +801,7 @@ export async function buildCommandDashboard(input: {
           const expected = goal * elapsedFraction(source.period_type, source.period_start, end);
           const shown = formatMeasure(actual, source);
           const goalText = formatMeasure(goal, source);
-          const expectedShown = source.value_type === "currency" ? formatKz(Math.round(expected)) : formatMeasure(Math.round(expected), source);
+          const expectedShown = source.value_type === "currency" ? formatKz(roundKzAmount(expected)) : formatMeasure(Math.round(expected), source);
           const outside = latest.date < bounds.fromDate || latest.date >= bounds.toDate;
           const when = outside ? ` O registo é de ${formatDay(latest.date)}.` : "";
           paceDetail = `Feitos ${shown} de ${goalText}. Nesta altura já deviam ser cerca de ${expectedShown}.${when}`;
@@ -837,13 +843,13 @@ export async function buildCommandDashboard(input: {
     productOk(order.course_slug),
   );
   const revenueSeries = buildRevenueSeries(input.period, bounds.fromDate, bounds.toDate, acceptedInWindow);
-  const revenueKz = acceptedInWindow.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
-  const checkoutRevenueKz = acceptedInWindow
+  const revenueKz = sumKzAmounts(acceptedInWindow.map((order) => Number(order.amount_kz ?? 0)));
+  const checkoutRevenueKz = sumKzAmounts(acceptedInWindow
     .filter((order) => order.payment_provider !== "manual" && order.payment_provider !== "voucher")
-    .reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
-  const manualRevenueKz = acceptedInWindow
+    .map((order) => Number(order.amount_kz ?? 0)));
+  const manualRevenueKz = sumKzAmounts(acceptedInWindow
     .filter((order) => order.payment_provider === "manual")
-    .reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
+    .map((order) => Number(order.amount_kz ?? 0)));
 
   const filteredOrders = orders.filter((order) => {
     const moment = actionAt(order);
@@ -865,8 +871,8 @@ export async function buildCommandDashboard(input: {
       (input.paymentStatus === "unreconciled" && awaitsCheckoutCheck(order)));
   const pending = orders.filter((order) => order.status === "pending" && orderVisible(order));
   const unreconciled = orders.filter((order) => awaitsCheckoutCheck(order) && orderVisible(order));
-  const acceptedKz = accepted.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
-  const pendingKz = pending.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
+  const acceptedKz = sumKzAmounts(accepted.map((order) => Number(order.amount_kz ?? 0)));
+  const pendingKz = sumKzAmounts(pending.map((order) => Number(order.amount_kz ?? 0)));
 
   const today = luandaToday();
   const closures = sources.closures;
@@ -882,7 +888,7 @@ export async function buildCommandDashboard(input: {
     (closedBetween(opportunity.id, bounds.from, bounds.to) || inRange(opportunity.created_at, bounds.from, bounds.to)),
   );
   const filteredOpportunities = [...openOpportunities, ...closedInWindow];
-  const pipelineKz = openOpportunities.reduce((sum, opportunity) => sum + Number(opportunity.amount_kz ?? 0), 0);
+  const pipelineKz = sumKzAmounts(openOpportunities.map((opportunity) => Number(opportunity.amount_kz ?? 0)));
   const overdueFollowUps = openOpportunities.filter((opportunity) => followUpThroughDay(opportunity.follow_up_at, today));
 
   const visibleParents = input.objectiveSituation === "attention"
@@ -891,7 +897,7 @@ export async function buildCommandDashboard(input: {
 
   const funnel = ["new_contact", "in_conversation", "proposal_sent", "converted", "lost"].map((stage) => {
     const rows = filteredOpportunities.filter((opportunity) => opportunity.stage === stage);
-    const amountValue = rows.reduce((sum, opportunity) => sum + Number(opportunity.amount_kz ?? 0), 0);
+    const amountValue = sumKzAmounts(rows.map((opportunity) => Number(opportunity.amount_kz ?? 0)));
     return {
       stage,
       label: stageLabels[stage],
@@ -1009,7 +1015,7 @@ export async function buildCommandDashboard(input: {
   };
   const paymentBreakdown = Object.entries(paymentLabels).map(([status, label]) => {
     const rows = status === "pending" ? pending : filteredOrders.filter((order) => order.status === status);
-    const amountValue = rows.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
+    const amountValue = sumKzAmounts(rows.map((order) => Number(order.amount_kz ?? 0)));
     return {
       status,
       label,
@@ -1018,7 +1024,7 @@ export async function buildCommandDashboard(input: {
       amount: formatKz(amountValue),
     };
   });
-  const unreconciledKz = unreconciled.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0);
+  const unreconciledKz = sumKzAmounts(unreconciled.map((order) => Number(order.amount_kz ?? 0)));
   const objectiveActions = [
     ...visibleBlocks.filter((block) => block.subjectType === "objective").map((block) => ({
       id: `block-${block.id}`,
@@ -1102,7 +1108,7 @@ export async function buildCommandDashboard(input: {
           order.course_slug === objective.product_id &&
           inRange(recordedAt(order), new Date(`${objective.period_start}T00:00:00+01:00`).toISOString(), until),
         );
-        const actual = metric.value_type === "currency" ? sales.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0) : sales.length;
+        const actual = metric.value_type === "currency" ? sumKzAmounts(sales.map((order) => Number(order.amount_kz ?? 0))) : sales.length;
         const expected = target * elapsedFraction(objective.period_type, objective.period_start, end, priorAsOf);
         progress = target > 0 ? Math.round((actual / target) * 100) : null;
         isBehind = actual < expected;
@@ -1209,15 +1215,15 @@ export async function buildCommandDashboard(input: {
   ) : [];
   const prior = {
     label: priorWindow?.label ?? "o período anterior",
-    revenueKz: priorRevenueOrders.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0),
+    revenueKz: sumKzAmounts(priorRevenueOrders.map((order) => Number(order.amount_kz ?? 0))),
     revenueCount: priorRevenueOrders.length,
-    acceptedKz: priorAccepted.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0),
+    acceptedKz: sumKzAmounts(priorAccepted.map((order) => Number(order.amount_kz ?? 0))),
     acceptedCount: priorAccepted.length,
-    pendingKz: priorPending.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0),
+    pendingKz: sumKzAmounts(priorPending.map((order) => Number(order.amount_kz ?? 0))),
     pendingCount: priorPending.length,
-    unreconciledKz: priorUnreconciled.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0),
+    unreconciledKz: sumKzAmounts(priorUnreconciled.map((order) => Number(order.amount_kz ?? 0))),
     unreconciledCount: priorUnreconciled.length,
-    pipelineKz: priorOpen.reduce((sum, opportunity) => sum + Number(opportunity.amount_kz ?? 0), 0),
+    pipelineKz: sumKzAmounts(priorOpen.map((opportunity) => Number(opportunity.amount_kz ?? 0))),
     open: priorOpen.length,
     converted: priorOpportunities.filter((opportunity) => opportunity.stage === "converted").length,
     lost: priorOpportunities.filter((opportunity) => opportunity.stage === "lost").length,
@@ -1246,11 +1252,11 @@ export async function buildCommandDashboard(input: {
             return left?.from_stage === stage;
           }),
         ];
-      return { stage, count: rows.length, amountValue: rows.reduce((sum, opportunity) => sum + Number(opportunity.amount_kz ?? 0), 0) };
+      return { stage, count: rows.length, amountValue: sumKzAmounts(rows.map((opportunity) => Number(opportunity.amount_kz ?? 0))) };
     }),
     breakdown: Object.keys(paymentLabels).map((status) => {
       const rows = status === "pending" ? priorPending : priorOrders.filter((order) => order.status === status);
-      return { status, count: rows.length, amountValue: rows.reduce((sum, order) => sum + Number(order.amount_kz ?? 0), 0) };
+      return { status, count: rows.length, amountValue: sumKzAmounts(rows.map((order) => Number(order.amount_kz ?? 0))) };
     }),
     mix: ["Vão a tempo", "Atrasadas", "Sem progresso", "Prazo neste período", "Bloqueadas"].map((label) => ({
       label,

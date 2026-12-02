@@ -22,12 +22,11 @@ export type DashboardProduct = {
 };
 
 export type ProductSales = Record<string, { sales: number; revenueKz: number }>;
+import { formatKzAmount } from "../lib/money";
 export type { ProductAnalytics, SiteAnalyticsSummary } from "../lib/site-analytics-types";
 
 export function formatKz(value: number) {
-  return `${new Intl.NumberFormat("pt-PT", {
-    maximumFractionDigits: 0,
-  }).format(value)} Kz`;
+  return formatKzAmount(value);
 }
 
 export function formatPaymentDate(value: string) {

@@ -9,6 +9,7 @@ import {
 } from "../../../lib/payments/orders";
 import { getWipaySignatureToken } from "../../../lib/payments/wipay";
 import { sendKitadiPaymentEmail } from "../../../lib/payments/kitadi-email";
+import { parseKzMinorUnits } from "../../../lib/money";
 
 const providerTransactionIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ error: "payment_storage_unavailable" }, { status: 503 });
   }
-  const amount = Number(body.amount);
+  const amountMinorUnits = parseKzMinorUnits(body.amount);
   const currency = body.currency.toLowerCase();
   if (!order) {
     console.error("[wipay:webhook] callback has no matching local order", {
@@ -118,14 +119,14 @@ export async function POST(request: Request) {
   }
 
   if (
-    !Number.isFinite(amount) ||
-    amount !== order.amountKz ||
+    amountMinorUnits === null ||
+    amountMinorUnits !== parseKzMinorUnits(order.amountKz) ||
     currency !== "aoa"
   ) {
     console.error("[wipay:webhook] callback details do not match the order", {
       reference,
       expectedAmount: order.amountKz,
-      receivedAmount: Number.isFinite(amount) ? amount : "invalid",
+      receivedAmount: amountMinorUnits === null ? "invalid" : amountMinorUnits,
       currency,
     });
     return NextResponse.json({ error: "payment_details_mismatch" }, { status: 400 });

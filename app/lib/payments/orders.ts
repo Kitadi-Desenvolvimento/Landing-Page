@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { touchBackofficeData } from "../read-cache";
 import { createSupabaseAdminClient } from "../supabase/admin";
+import { sumKzAmounts } from "../money";
 
 export type PaymentStatus =
   | "pending"
@@ -158,10 +159,10 @@ export function throwDatabaseError(
 function fromDatabase(row: Record<string, unknown>): KitadiOrder {
   return {
     reference: row.reference as string,
-    amountKz: row.amount_kz as number,
-    originalAmountKz: typeof row.original_amount_kz === "number" ? row.original_amount_kz : null,
+    amountKz: Number(row.amount_kz),
+    originalAmountKz: row.original_amount_kz == null ? null : Number(row.original_amount_kz),
     studentDiscountPercent: typeof row.student_discount_percent === "number" ? row.student_discount_percent : null,
-    discountAmountKz: typeof row.discount_amount_kz === "number" ? row.discount_amount_kz : 0,
+    discountAmountKz: row.discount_amount_kz == null ? 0 : Number(row.discount_amount_kz),
     voucherId: typeof row.voucher_id === "string" ? row.voucher_id : null,
     voucherCode: typeof row.voucher_code === "string" ? row.voucher_code : null,
     courseSlug: row.course_slug as string,
@@ -430,10 +431,13 @@ export async function getAcceptedOrderSalesByProduct() {
       const amount = Number(order.amount_kz);
       const product = byProduct[order.course_slug] ?? { sales: 0, revenueKz: 0 };
       product.sales += 1;
-      product.revenueKz += amount;
+      product.revenueKz = sumKzAmounts([product.revenueKz, amount]);
       byProduct[order.course_slug] = product;
-      if (order.payment_provider === "manual") manualRevenueKz += amount;
-      else checkoutRevenueKz += amount;
+      if (order.payment_provider === "manual") {
+        manualRevenueKz = sumKzAmounts([manualRevenueKz, amount]);
+      } else {
+        checkoutRevenueKz = sumKzAmounts([checkoutRevenueKz, amount]);
+      }
     }
 
     if (page.length < pageSize) return { byProduct, checkoutRevenueKz, manualRevenueKz };
@@ -465,9 +469,9 @@ export async function getWeeklyPaymentRevenue(): Promise<WeeklyPaymentRevenue[]>
     if (error) throwDatabaseError("loading weekly revenue", error);
     const page = data ?? [];
     for (const order of page) {
-      if (typeof order.paid_at !== "string" || typeof order.amount_kz !== "number") continue;
+      if (typeof order.paid_at !== "string" || order.amount_kz == null) continue;
       const date = order.paid_at.slice(0, 10);
-      totals.set(date, (totals.get(date) ?? 0) + order.amount_kz);
+      totals.set(date, sumKzAmounts([totals.get(date) ?? 0, Number(order.amount_kz)]));
     }
     if (page.length < pageSize) break;
   }

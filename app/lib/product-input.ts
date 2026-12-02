@@ -1,5 +1,6 @@
 import type { ProductCrossSell, ProductData } from "../product-types";
 import { maxProductPriceKz } from "../course-data";
+import { formatKzAmount, parseKzMinorUnits, minorUnitsToKz } from "./money";
 
 export type ProductVariantInput = {
   id: string;
@@ -27,14 +28,15 @@ export function parseProductInput(value: unknown): ProductInput | null {
     return null;
   }
   const input = value as Record<string, unknown>;
-  const priceAmount =
+  const priceMinorUnits =
     input.priceAmount === null || input.priceAmount === ""
       ? null
-      : typeof input.priceAmount === "number"
-        ? input.priceAmount
-        : typeof input.priceAmount === "string" && /^\d+$/.test(input.priceAmount)
-          ? Number(input.priceAmount)
-          : Number.NaN;
+      : parseKzMinorUnits(input.priceAmount);
+  const priceAmount = priceMinorUnits === null
+    ? input.priceAmount === null || input.priceAmount === ""
+      ? null
+      : Number.NaN
+    : minorUnitsToKz(priceMinorUnits);
   const variants = input.variants;
   const stringKeys = [
     "title",
@@ -60,8 +62,8 @@ export function parseProductInput(value: unknown): ProductInput | null {
     )
     || !(
       priceAmount === null ||
-      (Number.isSafeInteger(priceAmount) &&
-        priceAmount >= 0 &&
+      (priceMinorUnits !== null &&
+        priceMinorUnits >= 0 &&
         priceAmount <= maxProductPriceKz)
     )
     || !Array.isArray(variants)
@@ -70,6 +72,9 @@ export function parseProductInput(value: unknown): ProductInput | null {
   }
 
   const parsedVariants = variants.map((variant) => {
+    const priceMinorUnits = typeof variant === "object" && variant !== null && "priceAmount" in variant
+      ? parseKzMinorUnits(variant.priceAmount)
+      : null;
     if (
       typeof variant !== "object" ||
       variant === null ||
@@ -77,14 +82,13 @@ export function parseProductInput(value: unknown): ProductInput | null {
       typeof variant.id !== "string" ||
       !/^[a-z0-9][a-z0-9_-]{0,39}$/.test(variant.id) ||
       !("priceAmount" in variant) ||
-      typeof variant.priceAmount !== "number" ||
-      !Number.isSafeInteger(variant.priceAmount) ||
-      variant.priceAmount < 0 ||
-      variant.priceAmount > maxProductPriceKz
+      priceMinorUnits === null ||
+      priceMinorUnits < 0 ||
+      minorUnitsToKz(priceMinorUnits) > maxProductPriceKz
     ) {
       return null;
     }
-    return { id: variant.id, priceAmount: variant.priceAmount };
+    return { id: variant.id, priceAmount: minorUnitsToKz(priceMinorUnits) };
   });
   const validVariants = parsedVariants.filter(
     (variant): variant is ProductVariantInput => variant !== null,
@@ -224,7 +228,5 @@ export function makeProductData(
 }
 
 export function formatProductPrice(amount: number) {
-  return `${new Intl.NumberFormat("pt-PT", {
-    maximumFractionDigits: 0,
-  }).format(amount)} Kz`;
+  return formatKzAmount(amount);
 }

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { parseKitadiOrderId } from "../../../course-data";
+import { parseKzMinorUnits } from "../../../lib/money";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
     data.status !== "succeeded" ||
     !uuidPattern.test(paymentId) ||
     !Number.isSafeInteger(amountMinor) ||
-    amountMinor !== variant.priceAmount * 100 ||
+    amountMinor !== parseKzMinorUnits(variant.priceAmount) ||
     data.currency !== "AOA" ||
     !paidAt ||
     Number.isNaN(Date.parse(paidAt))

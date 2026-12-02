@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { formatKz, type DashboardProduct } from "./dashboard-data";
 import { messageFromApiBody } from "../lib/api-error-messages";
+import MoneyInput from "./money-input";
 
 type Voucher = {
   id: string;
@@ -117,7 +118,11 @@ export default function VoucherManager({ products }: { products: DashboardProduc
       productSlug: productSlug || undefined,
       variantId: variantId || undefined,
       discountType: kind === "discount" ? discountType : undefined,
-      discountValue: kind === "discount" ? Number(form.get("discountValue")) : undefined,
+      discountValue: kind === "discount"
+        ? discountType === "fixed"
+          ? form.get("discountValue")
+          : Number(form.get("discountValue"))
+        : undefined,
       recipientEmail: String(form.get("recipientEmail") ?? "").trim() || undefined,
       maxUses: Number(form.get("maxUses")),
       expiresAt: String(form.get("expiresAt") ?? "").trim() || undefined,
@@ -254,14 +259,23 @@ export default function VoucherManager({ products }: { products: DashboardProduc
               </label>
               <label className="grid gap-1.5 text-xs font-semibold text-[#514849]">
                 {discountType === "percent" ? "Desconto (%)" : "Desconto (Kz)"}
-                <input
-                  className="min-h-11 rounded-xl border border-[#e7e1df] px-3 text-sm"
-                  max={discountType === "percent" ? 99 : 1_000_000_000}
-                  min={1}
-                  name="discountValue"
-                  required
-                  type="number"
-                />
+                {discountType === "fixed" ? (
+                  <MoneyInput
+                    className="min-h-11 rounded-xl border border-[#e7e1df] px-3 text-sm"
+                    min={1}
+                    name="discountValue"
+                    required
+                  />
+                ) : (
+                  <input
+                    className="min-h-11 rounded-xl border border-[#e7e1df] px-3 text-sm"
+                    max={99}
+                    min={1}
+                    name="discountValue"
+                    required
+                    type="number"
+                  />
+                )}
               </label>
             </>
           ) : null}
