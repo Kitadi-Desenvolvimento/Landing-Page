@@ -39,6 +39,8 @@ export type KitadiOrder = {
   voucherId?: string | null;
   voucherCode?: string | null;
   courseSlug: string;
+  itemType?: "product" | "service";
+  serviceId?: string | null;
   productTitle: string;
   variantId: string;
   variantLabel: string;
@@ -166,6 +168,8 @@ function fromDatabase(row: Record<string, unknown>): KitadiOrder {
     voucherId: typeof row.voucher_id === "string" ? row.voucher_id : null,
     voucherCode: typeof row.voucher_code === "string" ? row.voucher_code : null,
     courseSlug: row.course_slug as string,
+    itemType: row.item_type === "service" ? "service" : "product",
+    serviceId: typeof row.service_id === "string" ? row.service_id : null,
     productTitle: row.product_title as string,
     variantId: row.variant_id as string,
     variantLabel: row.variant_label as string,
@@ -218,6 +222,8 @@ function toDatabase(order: KitadiOrder) {
     voucher_code: order.voucherCode ?? null,
     currency: "AOA",
     course_slug: order.courseSlug,
+    item_type: order.itemType ?? "product",
+    service_id: order.serviceId ?? null,
     product_title: order.productTitle,
     variant_id: order.variantId,
     variant_label: order.variantLabel,
@@ -254,6 +260,8 @@ function toDatabasePatch(patch: Partial<KitadiOrder>) {
     ["voucherId", "voucher_id"],
     ["voucherCode", "voucher_code"],
     ["courseSlug", "course_slug"],
+    ["itemType", "item_type"],
+    ["serviceId", "service_id"],
     ["productTitle", "product_title"],
     ["variantId", "variant_id"],
     ["variantLabel", "variant_label"],
@@ -390,8 +398,9 @@ export async function getAcceptedOrders(filters: {
   for (let from = 0; ; from += pageSize) {
     let query = admin
       .from("payment_orders")
-      .select("reference,amount_kz,course_slug,product_title,variant_id,variant_label,edition,customer_name,customer_email,customer_phone,status,payment_provider,payment_method,provider_status,provider_transaction_id,reason,created_at,updated_at,paid_at,checked_in,checked_in_at,checked_in_by")
+      .select("reference,amount_kz,course_slug,item_type,service_id,product_title,variant_id,variant_label,edition,customer_name,customer_email,customer_phone,status,payment_provider,payment_method,provider_status,provider_transaction_id,reason,created_at,updated_at,paid_at,checked_in,checked_in_at,checked_in_by")
       .eq("status", "accepted")
+      .eq("item_type", "product")
       .order("paid_at", { ascending: false })
       .range(from, from + pageSize - 1);
 
@@ -420,6 +429,7 @@ export async function getAcceptedOrderSalesByProduct() {
       .from("payment_orders")
       .select("course_slug,amount_kz,payment_provider")
       .eq("status", "accepted")
+      .eq("item_type", "product")
       .order("paid_at", { ascending: false })
       .order("reference", { ascending: false })
       .range(from, from + pageSize - 1);
@@ -441,6 +451,44 @@ export async function getAcceptedOrderSalesByProduct() {
     }
 
     if (page.length < pageSize) return { byProduct, checkoutRevenueKz, manualRevenueKz };
+  }
+}
+
+export async function getAcceptedOrderSalesByService() {
+  const admin = createSupabaseAdminClient();
+  const pageSize = 1000;
+  const byService: Record<string, { sales: number; revenueKz: number }> = {};
+  let checkoutRevenueKz = 0;
+  let manualRevenueKz = 0;
+
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await admin
+      .from("payment_orders")
+      .select("service_id,amount_kz,payment_provider")
+      .eq("status", "accepted")
+      .eq("item_type", "service")
+      .order("paid_at", { ascending: false })
+      .order("reference", { ascending: false })
+      .range(from, from + pageSize - 1);
+
+    if (error) throwDatabaseError("aggregating accepted sales by service", error);
+    const page = data ?? [];
+
+    for (const order of page) {
+      if (typeof order.service_id !== "string") continue;
+      const amount = Number(order.amount_kz);
+      const service = byService[order.service_id] ?? { sales: 0, revenueKz: 0 };
+      service.sales += 1;
+      service.revenueKz = sumKzAmounts([service.revenueKz, amount]);
+      byService[order.service_id] = service;
+      if (order.payment_provider === "manual") {
+        manualRevenueKz = sumKzAmounts([manualRevenueKz, amount]);
+      } else {
+        checkoutRevenueKz = sumKzAmounts([checkoutRevenueKz, amount]);
+      }
+    }
+
+    if (page.length < pageSize) return { byService, checkoutRevenueKz, manualRevenueKz };
   }
 }
 
@@ -523,6 +571,8 @@ export const manualPaymentMethods = [
 ] as const;
 
 export type ManualPaymentInput = {
+  itemType?: "product" | "service";
+  serviceId?: string | null;
   product: { slug: string; title: string; edition: string | null };
   variant: { id: string; label: string };
   amountKz: number;
@@ -546,6 +596,8 @@ export async function createManualOrder(input: ManualPaymentInput) {
     reference: newKitadiReference(),
     amountKz: input.amountKz,
     courseSlug: input.product.slug,
+    itemType: input.itemType ?? "product",
+    serviceId: input.serviceId ?? null,
     productTitle: input.product.title,
     variantId: input.variant.id,
     variantLabel: input.variant.label,

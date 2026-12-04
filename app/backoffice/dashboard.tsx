@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BackofficeRequestError, backofficeKeys, invalidateBackoffice, queryStaleTime } from "../lib/backoffice-query";
@@ -41,6 +42,10 @@ import { followUpAfterStageChange } from "../lib/commercial-stage";
 import BlockDialog from "./block-dialog";
 import VoucherManager from "./vouchers";
 import MoneyInput from "./money-input";
+import ServicesCatalog from "./services-catalog";
+import ServiceEditor from "./service-editor";
+import { loadServices } from "./service-catalog-client";
+import type { ServiceRecord } from "../lib/service-types";
 import {
   formatKzInput,
   minorUnitsToKz,
@@ -55,7 +60,7 @@ const sectionTitles: Record<DashboardSection, { title: string; subtitle: string 
   objectives: { title: "Objectivos", subtitle: "Defina metas, registe o progresso diário e consulte o histórico." },
   commercial: { title: "Área comercial", subtitle: "Oportunidades e acompanhamento de potenciais clientes." },
   funnel: { title: "Funil do site", subtitle: "Visitas, contactos, checkout e pagamentos atribuídos." },
-  products: { title: "Produtos", subtitle: "Desempenho dos programas e experiências da Kitadi." },
+  products: { title: "Catálogo", subtitle: "Produtos e serviços da Kitadi." },
   vouchers: { title: "Vouchers", subtitle: "Crie ofertas e códigos de desconto para os clientes." },
   team: { title: "Equipa e acessos", subtitle: "Gerir funções, convites e atribuições às áreas." },
 };
@@ -63,6 +68,13 @@ const sectionTitles: Record<DashboardSection, { title: string; subtitle: string 
 const workspaceNavigation = dashboardNavigation.filter((item) => item.group === "workspace");
 const manageNavigation = dashboardNavigation.filter((item) => item.group === "manage");
 type BackofficeRole = "admin" | "manager" | "collaborator";
+const crmManualPaymentMethods = [
+  "Numerário",
+  "Transferência bancária",
+  "Depósito",
+  "Multicaixa Express",
+  "Outro",
+] as const;
 
 export default function BackofficeDashboard({
   email,
@@ -386,6 +398,8 @@ type CommercialStaff = {
 
 type CommercialPayment = {
   reference: string;
+  item_type?: "product" | "service";
+  service_id?: string | null;
   status: KitadiOrder["status"];
   provider_status: string | null;
   reason: string | null;
@@ -403,6 +417,7 @@ type CommercialOpportunity = {
   title: string;
   product_slug: string | null;
   product_title: string | null;
+  service_id: string | null;
   amount_kz: number | null;
   stage: "new_contact" | "in_conversation" | "proposal_sent" | "converted" | "lost";
   lost_reason?: string | null;
@@ -468,6 +483,7 @@ function isCommercialOpportunity(value: unknown): value is CommercialOpportunity
     typeof value.stage === "string" &&
     commercialStages.some((stage) => stage.id === value.stage) &&
     typeof value.source === "string" &&
+    (typeof value.service_id === "string" || value.service_id === null) &&
     (typeof value.amount_kz === "number" || value.amount_kz === null) &&
     (typeof value.payment_reference === "string" || value.payment_reference === null) &&
     (typeof value.payment_status === "string" && paymentStatuses.includes(value.payment_status) || value.payment_status === null) &&
@@ -1411,6 +1427,7 @@ function CommercialDetailsModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [blockOpen, setBlockOpen] = useState(false);
+  const [registerPaymentOpen, setRegisterPaymentOpen] = useState(false);
   const queryClient = useQueryClient();
   const detailQuery = useQuery({
     queryKey: backofficeKeys.commercialDetail(opportunity.id),
@@ -1421,6 +1438,7 @@ function CommercialDetailsModal({
     ? contacts.find((contact) => contact.id === opportunity.contact.company_id)
     : null;
   const stageChanged = stage !== opportunity.stage;
+  const canRegisterPayment = opportunity.source === "manual" && !opportunity.payment_reference;
 
   useEffect(() => {
     if (opportunity.payment_status === "accepted") setStage("converted");
@@ -1536,6 +1554,54 @@ function CommercialDetailsModal({
     }
   }
 
+  async function paymentRegistered(payment: {
+    reference: string;
+    alreadyLinked: boolean;
+    itemType: "product" | "service";
+    serviceId: string | null;
+    productSlug: string | null;
+    productTitle: string;
+    amountKz: number;
+  }) {
+    if (!payment.alreadyLinked) {
+      const updated: CommercialOpportunity = {
+        ...opportunity,
+        stage: "converted",
+        payment_reference: payment.reference,
+        payment_status: "accepted",
+        payment_reason: null,
+        product_slug: payment.itemType === "product" ? payment.productSlug : null,
+        product_title: payment.productTitle,
+        amount_kz: payment.amountKz,
+        service_id: payment.itemType === "service" ? payment.serviceId : null,
+        converted_at: opportunity.converted_at ?? new Date().toISOString(),
+      };
+      setStage("converted");
+      setDetailOpportunities((current) =>
+        current.map((item) => item.id === opportunity.id ? updated : item),
+      );
+      onSaved(updated);
+    } else {
+      onSaved(opportunity);
+    }
+
+    setRegisterPaymentOpen(false);
+    try {
+      await queryClient.invalidateQueries({
+        queryKey: backofficeKeys.commercialDetail(opportunity.id),
+      });
+      const detail = await queryClient.fetchQuery({
+        queryKey: backofficeKeys.commercialDetail(opportunity.id),
+        queryFn: () => loadCommercialDetail(opportunity.id),
+        staleTime: 0,
+      });
+      setDetailOpportunities(detail.opportunities);
+      setHistory(detail.history);
+    } catch {
+      setError("O pagamento foi registado, mas o histórico não foi actualizado. Não volte a registá-lo.");
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#211d1e]/45 p-4">
       <section aria-labelledby="commercial-detail-title" aria-modal="true" className="my-auto max-h-[92vh] w-full max-w-[760px] overflow-y-auto rounded-[24px] bg-white p-5 shadow-2xl sm:p-7" role="dialog">
@@ -1547,6 +1613,15 @@ function CommercialDetailsModal({
             <p className="mt-1 text-[12px] font-semibold text-[#8c6a2c]">{staff.find((person) => person.id === (opportunity.contact.owner_id ?? ""))?.name ?? "Sem comercial"}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {canRegisterPayment ? (
+              <button
+                className="rounded-full bg-[#66836c] px-3 py-1.5 text-[10px] font-semibold text-white hover:bg-[#526f58]"
+                onClick={() => setRegisterPaymentOpen(true)}
+                type="button"
+              >
+                Registar pagamento
+              </button>
+            ) : null}
             <button className="rounded-full border border-[#e2d6c4] px-3 py-1.5 text-[10px] font-semibold text-[#762838]" onClick={() => setBlockOpen(true)} type="button">Bloquear</button>
             <button aria-label="Fechar" className="rounded-full px-3 py-1 text-[20px] text-[#857b77] hover:bg-[#f5f2f1]" onClick={onClose} type="button">×</button>
           </div>
@@ -1694,6 +1769,313 @@ function CommercialDetailsModal({
           subjectId={opportunity.id}
           subjectType="opportunity"
           title={opportunity.title}
+        />
+      ) : null}
+      {registerPaymentOpen ? (
+        <RegisterCrmPaymentModal
+          onClose={() => setRegisterPaymentOpen(false)}
+          onRegistered={paymentRegistered}
+          opportunity={opportunity}
+          products={products}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function RegisterCrmPaymentModal({
+  opportunity,
+  products,
+  onClose,
+  onRegistered,
+}: {
+  opportunity: CommercialOpportunity;
+  products: DashboardProduct[];
+  onClose: () => void;
+  onRegistered: (payment: {
+    reference: string;
+    alreadyLinked: boolean;
+    itemType: "product" | "service";
+    serviceId: string | null;
+    productSlug: string | null;
+    productTitle: string;
+    amountKz: number;
+  }) => Promise<void>;
+}) {
+  const router = useRouter();
+  const [itemType, setItemType] = useState<"product" | "service">(
+    opportunity.service_id ? "service" : "product",
+  );
+  const [productSlug, setProductSlug] = useState(opportunity.product_slug ?? "");
+  const [services, setServices] = useState<ServiceRecord[]>([]);
+  const [serviceId, setServiceId] = useState(opportunity.service_id ?? "");
+  const [serviceError, setServiceError] = useState("");
+  const [serviceEditorOpen, setServiceEditorOpen] = useState(false);
+  const [variantId, setVariantId] = useState(() => {
+    const product = products.find((item) => item.slug === opportunity.product_slug);
+    return product?.data.course?.variants[0]?.id ?? "";
+  });
+  const [amount, setAmount] = useState(() => {
+    const minorUnits = parseKzMinorUnits(opportunity.amount_kz);
+    return minorUnits === null ? "" : formatKzInput(minorUnits);
+  });
+  const [name, setName] = useState(opportunity.contact.name);
+  const [email, setEmail] = useState(opportunity.contact.email ?? "");
+  const [phone, setPhone] = useState(opportunity.contact.phone ?? "");
+  const [method, setMethod] = useState<(typeof crmManualPaymentMethods)[number]>(crmManualPaymentMethods[0]);
+  const [paidAt, setPaidAt] = useState(() =>
+    new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Luanda" }),
+  );
+  const [providerReference, setProviderReference] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const product = products.find((item) => item.slug === productSlug);
+  const selectedService = services.find((item) => item.id === serviceId);
+  const variants = product?.data.course?.variants ?? [];
+  const variant = variants.find((item) => item.id === variantId) ?? variants[0];
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Africa/Luanda" });
+
+  useEffect(() => {
+    let active = true;
+    void loadServices(true)
+      .then((loaded) => {
+        if (active) setServices(loaded);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setServiceError(loadError instanceof Error ? loadError.message : "Não foi possível carregar os serviços.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function chooseProduct(slug: string) {
+    const nextProduct = products.find((item) => item.slug === slug);
+    setProductSlug(slug);
+    setVariantId(nextProduct?.data.course?.variants[0]?.id ?? "");
+  }
+
+  function chooseService(id: string) {
+    setServiceId(id);
+    const service = services.find((item) => item.id === id);
+    const minorUnits = parseKzMinorUnits(service?.reference_amount_kz ?? null);
+    setAmount(minorUnits === null ? "" : formatKzInput(minorUnits));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const amountMinorUnits = parseKzMinorUnits(amount);
+    const amountKz = amountMinorUnits === null ? null : minorUnitsToKz(amountMinorUnits);
+    const selectedProduct = products.find((item) => item.slug === productSlug);
+    if (
+      (itemType === "product" && !selectedProduct) ||
+      (itemType === "service" && !selectedService) ||
+      amountMinorUnits === null ||
+      amountKz === null ||
+      amountMinorUnits <= 0
+    ) {
+      setError("Escolha um produto ou serviço e indique o valor efectivamente recebido.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/backoffice/commercial/${opportunity.id}/payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemType,
+          productSlug: itemType === "product" ? productSlug : null,
+          serviceId: itemType === "service" ? serviceId : null,
+          variantId: itemType === "product" ? variant?.id ?? null : null,
+          amountKz,
+          name,
+          email,
+          phone,
+          method,
+          providerReference,
+          paidAt,
+        }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(messageFromApiBody(result, "Não foi possível registar o pagamento desta oportunidade."));
+      }
+      if (
+        !isObjectRecord(result) ||
+        typeof result.reference !== "string" ||
+        typeof result.alreadyLinked !== "boolean"
+      ) {
+        throw new Error("O servidor devolveu uma confirmação de pagamento inválida.");
+      }
+
+      await onRegistered({
+        reference: result.reference,
+        alreadyLinked: result.alreadyLinked,
+        itemType,
+        serviceId: itemType === "service" ? serviceId : null,
+        productSlug: itemType === "product" ? selectedProduct?.slug ?? null : null,
+        productTitle: itemType === "service" ? selectedService?.name ?? "" : selectedProduct?.title ?? "",
+        amountKz,
+      });
+      router.refresh();
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Não foi possível registar o pagamento.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#211d1e]/55 p-4">
+      <section
+        aria-labelledby="crm-payment-title"
+        aria-modal="true"
+        className="my-auto max-h-[92vh] w-full max-w-[620px] overflow-y-auto rounded-[24px] bg-white p-5 shadow-2xl sm:p-7"
+        role="dialog"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#a8792f]">Financeiro · CRM</p>
+            <h2 className="mt-1 text-[20px] font-bold text-[#302829]" id="crm-payment-title">Registar pagamento recebido</h2>
+            <p className="mt-1 text-[12px] text-[#827976]">
+              Confirme o valor realmente recebido. O pagamento será lançado como manual e associado a esta oportunidade.
+            </p>
+          </div>
+          <button
+            aria-label="Fechar"
+            className="rounded-full px-3 py-1 text-[20px] text-[#857b77] hover:bg-[#f5f2f1]"
+            onClick={onClose}
+            type="button"
+          >
+            ×
+          </button>
+        </div>
+
+        <form className="mt-5 space-y-4" onSubmit={submit}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Tipo
+              <select
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] bg-white px-3 text-[12px]"
+                onChange={(event) => setItemType(event.target.value as "product" | "service")}
+                value={itemType}
+              >
+                <option value="product">Produto</option>
+                <option value="service">Serviço</option>
+              </select>
+            </label>
+            {itemType === "product" ? (
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Produto
+              <select
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] bg-white px-3 text-[12px]"
+                onChange={(event) => chooseProduct(event.target.value)}
+                value={productSlug}
+              >
+                <option value="">Escolha um produto</option>
+                {products.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}
+              </select>
+            </label>
+            ) : (
+              <div>
+                <label className="text-[11px] font-semibold text-[#514849]">
+                  Serviço
+                  <select
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] bg-white px-3 text-[12px]"
+                    onChange={(event) => chooseService(event.target.value)}
+                    value={serviceId}
+                  >
+                    <option value="">Escolha um serviço</option>
+                    {services.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                {serviceError ? <p className="mt-1 text-[10px] text-red-700">{serviceError}</p> : null}
+                {!services.length && !serviceError ? <p className="mt-1 text-[10px] text-[#938783]">Ainda não há serviços cadastrados.</p> : null}
+                <button className="mt-2 text-[10px] font-semibold text-[#762838] underline" onClick={() => setServiceEditorOpen(true)} type="button">Criar serviço</button>
+              </div>
+            )}
+            {itemType === "product" && variants.length ? (
+              <label className="text-[11px] font-semibold text-[#514849]">
+                Variante
+                <select
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] bg-white px-3 text-[12px]"
+                  onChange={(event) => setVariantId(event.target.value)}
+                  required
+                  value={variant?.id ?? ""}
+                >
+                  {variants.map((item) => (
+                    <option key={item.id} value={item.id}>{item.label} · {item.price}</option>
+                  ))}
+                </select>
+              </label>
+            ) : <div />}
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Valor efectivamente recebido (Kz)
+              <MoneyInput
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]"
+                min="0.01"
+                onChange={(event) => setAmount(event.target.value)}
+                required
+                value={amount}
+              />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Data do pagamento
+              <DateField
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]"
+                max={today}
+                mode="date"
+                onChange={(event) => setPaidAt(event.target.value)}
+                required
+                value={paidAt}
+              />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Nome do cliente
+              <input className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" maxLength={120} onChange={(event) => setName(event.target.value)} required value={name} />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Email (opcional)
+              <input className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" maxLength={254} onChange={(event) => setEmail(event.target.value)} type="email" value={email} />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Telefone (opcional)
+              <input className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" maxLength={17} onChange={(event) => setPhone(event.target.value)} type="tel" value={phone} />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Método
+              <select className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] bg-white px-3 text-[12px]" onChange={(event) => setMethod(event.target.value as (typeof crmManualPaymentMethods)[number])} value={method}>
+                {crmManualPaymentMethods.map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849] sm:col-span-2">
+              Referência / comprovativo (opcional)
+              <input className="mt-1.5 h-11 w-full rounded-xl border border-[#e7e1df] px-3 text-[12px]" maxLength={80} onChange={(event) => setProviderReference(event.target.value)} placeholder="Ex.: número da transferência" value={providerReference} />
+            </label>
+          </div>
+          {error ? <p className="rounded-xl bg-red-50 px-3 py-2 text-[11px] text-red-800" role="alert">{error}</p> : null}
+          <div className="flex justify-end gap-2 border-t border-[#f0ecea] pt-4">
+            <button className="rounded-full border border-[#e7e1df] px-4 py-2.5 text-[11px] font-semibold text-[#716a69]" disabled={saving} onClick={onClose} type="button">Cancelar</button>
+            <button className="rounded-full bg-[#66836c] px-5 py-2.5 text-[11px] font-semibold text-white disabled:opacity-60" disabled={saving} type="submit">{saving ? "A registar…" : "Confirmar pagamento recebido"}</button>
+          </div>
+        </form>
+      </section>
+      {serviceEditorOpen ? (
+        <ServiceEditor
+          onClose={() => setServiceEditorOpen(false)}
+          onSaved={(created) => {
+            setServices((current) => [...current, created]);
+            setItemType("service");
+            setServiceId(created.id);
+            const minorUnits = parseKzMinorUnits(created.reference_amount_kz);
+            setAmount(minorUnits === null ? "" : formatKzInput(minorUnits));
+            setServiceEditorOpen(false);
+          }}
+          service={null}
         />
       ) : null}
     </div>
@@ -1875,6 +2257,7 @@ function Products({
     null,
   );
   const [creatingProduct, setCreatingProduct] = useState(false);
+  const [catalogTab, setCatalogTab] = useState<"products" | "services">("products");
 
   function saveProduct(product: DashboardProduct) {
     onProductsChange(
@@ -1904,15 +2287,24 @@ function Products({
   return (
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <PageIntro eyebrow="Catálogo Kitadi" title="Produtos" description="Catálogo real da landing page e vendas confirmadas por produto." />
-        <button
-          className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#510f1d] px-5 text-[12px] font-semibold text-white transition-colors hover:bg-[#762838]"
-          onClick={() => setCreatingProduct(true)}
-          type="button"
-        >
-          Criar produto
-        </button>
+        <PageIntro eyebrow="Catálogo Kitadi" title="Catálogo" description="Produtos da landing page, serviços e vendas confirmadas." />
       </div>
+      <div className="mt-5 inline-flex rounded-full bg-[#f3efed] p-1" role="tablist" aria-label="Catálogo">
+        {([["products", "Produtos"], ["services", "Serviços"]] as const).map(([id, label]) => (
+          <button
+            aria-selected={catalogTab === id}
+            className={`rounded-full px-5 py-2 text-[11px] font-semibold transition-colors ${catalogTab === id ? "bg-white text-[#510f1d] shadow-sm" : "text-[#7a706c] hover:text-[#510f1d]"}`}
+            key={id}
+            onClick={() => setCatalogTab(id)}
+            role="tab"
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {catalogTab === "services" ? <ServicesCatalog /> : (
+      <>
       {!catalogReady ? (
         <div
           className="mt-5 rounded-2xl border border-[#e9d8b5] bg-[#fffaf0] px-4 py-3 text-[11px] leading-5 text-[#6b542d]"
@@ -1956,6 +2348,13 @@ function Products({
               label="Todos os produtos"
             />
             <span className="w-fit rounded-full bg-[#f6f1e6] px-3 py-1.5 text-[10px] font-bold text-[#8d692c]">Sincronizado com a landing</span>
+            <button
+              className="inline-flex min-h-9 items-center justify-center rounded-full bg-[#510f1d] px-4 text-[11px] font-semibold text-white transition-colors hover:bg-[#762838]"
+              onClick={() => setCreatingProduct(true)}
+              type="button"
+            >
+              Criar produto
+            </button>
           </div>
         </div>
         <div className="hidden grid-cols-[minmax(210px,1.3fr)_repeat(5,minmax(95px,0.55fr))] border-b border-[#f0ecea] bg-[#fcfbfa] px-6 py-3 xl:grid">
@@ -2005,6 +2404,8 @@ function Products({
           })}
         </div>
       </section>
+      </>
+      )}
       {creatingProduct || editorProduct ? (
         <ProductEditor
           key={editorProduct?.slug ?? "new-product"}

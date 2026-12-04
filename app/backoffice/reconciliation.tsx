@@ -11,6 +11,9 @@ import { DateField } from "./date-field";
 import { messageForApiError } from "../lib/api-error-messages";
 import { invalidateBackoffice } from "../lib/backoffice-query";
 import MoneyInput from "./money-input";
+import ServiceEditor from "./service-editor";
+import { loadServices } from "./service-catalog-client";
+import type { ServiceRecord } from "../lib/service-types";
 import {
   formatKzInput,
   parseKzMinorUnits,
@@ -102,17 +105,39 @@ export function FormFooter({ error, saving, submitLabel, onClose }: { error: str
 
 function ManualPaymentModal({ products, onClose }: { products: DashboardProduct[]; onClose: () => void }) {
   const router = useRouter();
+  const [itemType, setItemType] = useState<"product" | "service">("product");
   const [slug, setSlug] = useState(products[0]?.slug ?? "");
   const product = products.find((item) => item.slug === slug);
   const variants = product?.data.course?.variants ?? [];
   const [variantId, setVariantId] = useState("");
   const variant = variants.find((item) => item.id === variantId) ?? variants[0];
+  const [services, setServices] = useState<ServiceRecord[]>([]);
+  const [serviceId, setServiceId] = useState("");
+  const [servicesError, setServicesError] = useState("");
+  const [serviceEditorOpen, setServiceEditorOpen] = useState(false);
   const [amount, setAmount] = useState(() => {
     const minorUnits = parseKzMinorUnits(variants[0]?.priceAmount ?? product?.data.priceAmount);
     return minorUnits === null ? "" : formatKzInput(minorUnits);
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    void loadServices(true)
+      .then((loaded) => {
+        if (!active) return;
+        setServices(loaded);
+        setServiceId((current) => current || loaded[0]?.id || "");
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setServicesError(loadError instanceof Error ? loadError.message : "Não foi possível carregar os serviços.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function chooseProduct(next: string) {
     const nextProduct = products.find((item) => item.slug === next);
@@ -132,14 +157,23 @@ function ManualPaymentModal({ products, onClose }: { products: DashboardProduct[
     }
   }
 
+  function chooseService(next: string) {
+    setServiceId(next);
+    const selectedService = services.find((item) => item.id === next);
+    const minorUnits = parseKzMinorUnits(selectedService?.reference_amount_kz ?? null);
+    setAmount(minorUnits === null ? "" : formatKzInput(minorUnits));
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
     const form = new FormData(event.currentTarget);
     const result = await send("/api/backoffice/payments", "POST", {
-      courseSlug: slug,
-      variantId: variant?.id ?? null,
+      itemType,
+      courseSlug: itemType === "product" ? slug : null,
+      serviceId: itemType === "service" ? serviceId : null,
+      variantId: itemType === "product" ? variant?.id ?? null : null,
       amountKz: amount,
       name: form.get("name"),
       email: form.get("email"),
@@ -155,62 +189,101 @@ function ManualPaymentModal({ products, onClose }: { products: DashboardProduct[
   }
 
   return (
-    <ModalShell
-      description="Regista uma entrada recebida fora do checkout. Conta como pagamento concluído em toda a app. O valor entra nas contas no dia em que é adicionado."
-      eyebrow="Conciliação"
-      onClose={onClose}
-      title="Adicionar pagamento"
-    >
-      <form className="mt-5" onSubmit={submit}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-[11px] font-semibold text-[#514849]">
-            Produto
-            <select className={inputClass} onChange={(event) => chooseProduct(event.target.value)} required value={slug}>
-              {products.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}
-            </select>
-          </label>
-          {variants.length ? (
+    <>
+      <ModalShell
+        description="Regista uma entrada recebida fora do checkout. Conta como pagamento concluído em toda a app. O valor entra nas contas no dia em que é adicionado."
+        eyebrow="Conciliação"
+        onClose={onClose}
+        title="Adicionar pagamento"
+      >
+        <form className="mt-5" onSubmit={submit}>
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-[11px] font-semibold text-[#514849]">
-              Variante
-              <select className={inputClass} onChange={(event) => chooseVariant(event.target.value)} value={variant?.id ?? ""}>
-                {variants.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.price}</option>)}
+              Tipo
+              <select className={inputClass} onChange={(event) => setItemType(event.target.value as "product" | "service")} value={itemType}>
+                <option value="product">Produto</option>
+                <option value="service">Serviço</option>
               </select>
             </label>
-          ) : <div />}
-          <label className="text-[11px] font-semibold text-[#514849]">
-            Valor recebido (Kz)
-            <MoneyInput className={inputClass} min="1" onChange={(event) => setAmount(event.target.value)} required value={amount} />
-          </label>
-          <label className="text-[11px] font-semibold text-[#514849]">
-            Data do pagamento
-            <DateField className={inputClass} defaultValue={todayInLuanda()} max={todayInLuanda()} mode="date" name="paidAt" required />
-          </label>
-          <label className="text-[11px] font-semibold text-[#514849]">
-            Nome do cliente
-            <input className={inputClass} maxLength={120} name="name" required />
-          </label>
-          <label className="text-[11px] font-semibold text-[#514849]">
-            Email
-            <input className={inputClass} maxLength={254} name="email" required type="email" />
-          </label>
-          <label className="text-[11px] font-semibold text-[#514849]">
-            Telefone (opcional)
-            <input className={inputClass} maxLength={17} name="phone" type="tel" />
-          </label>
-          <label className="text-[11px] font-semibold text-[#514849]">
-            Método
-            <select className={inputClass} defaultValue={manualMethods[0]} name="method">
-              {manualMethods.map((method) => <option key={method}>{method}</option>)}
-            </select>
-          </label>
-          <label className="text-[11px] font-semibold text-[#514849] sm:col-span-2">
-            Referência / comprovativo (opcional)
-            <input className={inputClass} maxLength={80} name="providerReference" placeholder="Ex.: número da transferência" />
-          </label>
-        </div>
-        <FormFooter error={error} onClose={onClose} saving={saving} submitLabel="Adicionar pagamento" />
-      </form>
-    </ModalShell>
+            {itemType === "product" ? (
+              <label className="text-[11px] font-semibold text-[#514849]">
+                Produto
+                <select className={inputClass} onChange={(event) => chooseProduct(event.target.value)} required value={slug}>
+                  {products.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}
+                </select>
+              </label>
+            ) : (
+              <div>
+                <label className="text-[11px] font-semibold text-[#514849]">
+                  Serviço
+                  <select className={inputClass} onChange={(event) => chooseService(event.target.value)} required value={serviceId}>
+                    <option value="">Escolha um serviço</option>
+                    {services.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                {servicesError ? <p className="mt-1 text-[10px] text-red-700">{servicesError}</p> : null}
+                {!services.length && !servicesError ? <p className="mt-1 text-[10px] text-[#938783]">Ainda não há serviços. Crie um para continuar.</p> : null}
+                <button className="mt-2 text-[10px] font-semibold text-[#762838] underline" onClick={() => setServiceEditorOpen(true)} type="button">Criar serviço</button>
+              </div>
+            )}
+            {itemType === "product" && variants.length ? (
+              <label className="text-[11px] font-semibold text-[#514849]">
+                Variante
+                <select className={inputClass} onChange={(event) => chooseVariant(event.target.value)} value={variant?.id ?? ""}>
+                  {variants.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.price}</option>)}
+                </select>
+              </label>
+            ) : <div />}
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Valor recebido (Kz)
+              <MoneyInput className={inputClass} min="1" onChange={(event) => setAmount(event.target.value)} required value={amount} />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Data do pagamento
+              <DateField className={inputClass} defaultValue={todayInLuanda()} max={todayInLuanda()} mode="date" name="paidAt" required />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Nome do cliente
+              <input className={inputClass} maxLength={120} name="name" required />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Email (opcional)
+              <input className={inputClass} maxLength={254} name="email" type="email" />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Telefone (opcional)
+              <input className={inputClass} maxLength={17} name="phone" type="tel" />
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849]">
+              Método
+              <select className={inputClass} defaultValue={manualMethods[0]} name="method">
+                {manualMethods.map((method) => <option key={method}>{method}</option>)}
+              </select>
+            </label>
+            <label className="text-[11px] font-semibold text-[#514849] sm:col-span-2">
+              Referência / comprovativo (opcional)
+              <input className={inputClass} maxLength={80} name="providerReference" placeholder="Ex.: número da transferência" />
+            </label>
+          </div>
+          <FormFooter error={error} onClose={onClose} saving={saving} submitLabel="Adicionar pagamento" />
+        </form>
+      </ModalShell>
+      {serviceEditorOpen ? (
+        <ServiceEditor
+          onClose={() => setServiceEditorOpen(false)}
+          onSaved={(created) => {
+            setServices((current) => [...current, created]);
+            setItemType("service");
+            setServiceId(created.id);
+            setAmount(created.reference_amount_kz === null
+              ? ""
+              : formatKzInput(parseKzMinorUnits(created.reference_amount_kz) ?? 0));
+            setServiceEditorOpen(false);
+          }}
+          service={null}
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -6,30 +6,10 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
-    ],
-    "/api/site-analytics/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/site-analytics/route.js"
-    ],
-    "/api/mercado/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/mercado/route.js"
-    ],
     "/backoffice/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/backoffice/page.js"
-    ],
-    "/api/backoffice/command/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/command/route.js"
     ],
     "/api/backoffice/notifications/route": [
       "static/chunks/webpack.js",
@@ -41,15 +21,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/api/backoffice/profile/route.js"
     ],
-    "/api/backoffice/attendees/route": [
+    "/api/backoffice/command/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/attendees/route.js"
-    ],
-    "/api/backoffice/objectives/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/objectives/route.js"
+      "static/chunks/app/api/backoffice/command/route.js"
     ],
     "/api/backoffice/commercial/route": [
       "static/chunks/webpack.js",
@@ -60,6 +35,16 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/api/backoffice/commercial/[id]/route.js"
+    ],
+    "/api/backoffice/services/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/backoffice/services/route.js"
+    ],
+    "/api/backoffice/commercial/[id]/payment/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/backoffice/commercial/[id]/payment/route.js"
     ]
   }
 }

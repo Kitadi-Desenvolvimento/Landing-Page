@@ -64,7 +64,7 @@ export const dashboardNavigation: {
   { id: "objectives", label: "Objectivos", group: "workspace" },
   { id: "commercial", label: "Comercial", group: "workspace" },
   { id: "funnel", label: "Funil do site", group: "workspace" },
-  { id: "products", label: "Produtos", group: "manage" },
+  { id: "products", label: "Catálogo", group: "manage" },
   { id: "vouchers", label: "Vouchers", group: "manage" },
   { id: "team", label: "Equipa e acessos", group: "manage" },
 ];
