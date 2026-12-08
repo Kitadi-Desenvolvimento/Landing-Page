@@ -2,6 +2,7 @@ export type DashboardSection =
   | "overview"
   | "payments"
   | "attendees"
+  | "waitlist"
   | "objectives"
   | "commercial"
   | "funnel"
@@ -61,6 +62,7 @@ export const dashboardNavigation: {
   { id: "overview", label: "Visão geral", group: "workspace" },
   { id: "payments", label: "Pagamentos", group: "workspace" },
   { id: "attendees", label: "Participantes", group: "workspace" },
+  { id: "waitlist", label: "Lista de espera", group: "workspace" },
   { id: "objectives", label: "Objectivos", group: "workspace" },
   { id: "commercial", label: "Comercial", group: "workspace" },
   { id: "funnel", label: "Funil do site", group: "workspace" },

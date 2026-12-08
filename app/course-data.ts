@@ -91,6 +91,7 @@ export type ProductListing = Pick<
   whatsappCta?: boolean;
   whatsappOnly?: boolean;
   checkoutEnabled?: boolean;
+  waitlistEnabled?: boolean;
 };
 
 export const courses: Course[] = [
@@ -275,7 +276,7 @@ export const courses: Course[] = [
       {
         id: "participacao",
         label: "Participação",
-        detail: "1 lugar · 28 Novembro 2026",
+        detail: "1 lugar",
         price: "88.000 Kz",
         priceAmount: 88000,
       },
@@ -283,11 +284,11 @@ export const courses: Course[] = [
     image: "/produtos/tea-money-talks.jpg",
     coverImage: "/produtos/tea-capa.jpg",
     alt: "Grupo à mesa no Tea & Money Talks da Kitadi",
-    statusLabel: "28 Nov 2026",
+    statusLabel: "Experiência presencial",
     ctaLabel: "Quero participar",
     imageMode: "photo",
     conductedBy: "Neuza Pinto",
-    format: "Experiência presencial · 28 Novembro 2026",
+    format: "Experiência presencial",
     modality: "Kitadi · Morro Bento",
     heroEyebrow: "À mesa com o dinheiro",
     heroSubtitle: "As 3 fases da vida financeira e a preparação de 2027",
@@ -390,7 +391,7 @@ export const courses: Course[] = [
     ],
     nextSteps: [
       "Confirmar o interesse connosco",
-      "Reservar o lugar na sessão de 28 de Novembro",
+      "Reservar o lugar na sessão",
       "Participar na experiência em Morro Bento",
       "Sair com o plano dos próximos 7 dias",
     ],
@@ -419,7 +420,7 @@ export const courses: Course[] = [
       {
         id: "participacao",
         label: "Participação",
-        detail: "15 dias · 30 Novembro 2026",
+        detail: "15 dias",
         price: "16.989 Kz",
         priceAmount: 16989,
       },
@@ -427,11 +428,11 @@ export const courses: Course[] = [
     image: "/produtos/desafio-aprendiz.jpg",
     coverImage: "/produtos/desafio-aprendiz.jpg",
     alt: "Neuza Pinto no cartaz do Desafio Aprendiz, 15 dias de organização financeira",
-    statusLabel: "30 Nov 2026",
+    statusLabel: "15 dias",
     ctaLabel: "Quero participar",
     imageMode: "object",
     conductedBy: "Neuza Pinto",
-    format: "15 dias · 30 Novembro 2026",
+    format: "15 dias",
     modality: "100% via WhatsApp",
     heroEyebrow: "Programa prático de educação financeira",
     heroSubtitle: "100% via WhatsApp",
@@ -510,7 +511,7 @@ export const courses: Course[] = [
     bonusTitle: "",
     bonusDescription: "",
     investmentIntro:
-      "O Aprendiz decorre 100% via WhatsApp, com desafios diários, exercícios práticos e acompanhamento em grupo com a formadora Neuza Pinto. O início é a 30 de Novembro de 2026. Para reservar o lugar, fale connosco.",
+      "O Aprendiz decorre 100% via WhatsApp, com desafios diários, exercícios práticos e acompanhamento em grupo com a formadora Neuza Pinto. Para reservar o lugar, fale connosco.",
     includes: [
       "Organização financeira",
       "Controlo de gastos",
@@ -642,6 +643,7 @@ export const productListings: ProductListing[] = [
     ...course,
     whatsappCta: course.slug === "finance-date",
     whatsappOnly: course.slug === "finance-date",
+    waitlistEnabled: true,
   })),
   {
     slug: "o-negocio-e-meu",
@@ -652,7 +654,7 @@ export const productListings: ProductListing[] = [
     image: "/produtos/o-negocio-e-meu.png",
     coverImage: "/produtos/o-negocio-e-meu.png",
     alt: "Cartaz da imersão O Negócio é Meu, com oito horas de imersão presencial",
-    statusLabel: "8 horas de imersão",
+    statusLabel: "16 Jan 2027",
     imageMode: "object",
     modality: "Presencial",
     whatsappCta: true,
@@ -693,10 +695,11 @@ export function offersCheckout(course: Course) {
 
 export function offersPublicCheckout(product: {
   checkoutEnabled?: boolean;
+  waitlistEnabled?: boolean;
   course?: Course | null;
   priceAmount?: number;
 }) {
-  if (product.checkoutEnabled !== true) return false;
+  if (product.checkoutEnabled !== true || product.waitlistEnabled === true) return false;
   if (product.course) return offersCheckout(product.course);
   return isValidCheckoutPrice(product.priceAmount);
 }

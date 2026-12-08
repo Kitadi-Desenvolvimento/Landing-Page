@@ -64,7 +64,7 @@ export function toCartCatalog(product: ProductData): CartCatalogEntry | null {
 
 const pairedReasons: Record<string, string> = {
   "desafio-aprendiz>tea-and-money-talks":
-    "Quinze dias põem a casa em ordem. No dia 28 de Novembro, em Morro Bento, o Tea & Money Talks senta-o à mesa para ver em que fase está: ganhar, proteger ou multiplicar, e sair com o plano de 2027. Leve os dois e o hábito vira uma decisão.",
+    "Quinze dias põem a casa em ordem. Em Morro Bento, o Tea & Money Talks senta-o à mesa para ver em que fase está: ganhar, proteger ou multiplicar, e sair com o plano de 2027. Leve os dois e o hábito vira uma decisão.",
   "tea-and-money-talks>desafio-aprendiz":
     "A mesa mostra a fase e o plano. O Desafio Aprendiz leva isso para a prática: 15 dias no WhatsApp, um exercício por dia, para o plano não ficar na conversa.",
 };

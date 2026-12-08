@@ -18,6 +18,7 @@ export type ProductInput = {
   edition: string;
   published: boolean;
   checkoutEnabled: boolean;
+  waitlistEnabled: boolean;
   priceAmount: number | null;
   variants: ProductVariantInput[];
   crossSell: ProductCrossSell[];
@@ -56,6 +57,8 @@ export function parseProductInput(value: unknown): ProductInput | null {
     ) ||
     typeof input.published !== "boolean"
     || typeof input.checkoutEnabled !== "boolean"
+    || (input.waitlistEnabled !== undefined && typeof input.waitlistEnabled !== "boolean")
+    || (input.checkoutEnabled === true && input.waitlistEnabled === true)
     || !(
       input.edition === undefined ||
       (typeof input.edition === "string" && input.edition.trim().length <= 120)
@@ -118,6 +121,7 @@ export function parseProductInput(value: unknown): ProductInput | null {
     edition: typeof input.edition === "string" ? input.edition.trim() : "",
     published: input.published,
     checkoutEnabled: input.checkoutEnabled,
+    waitlistEnabled: input.waitlistEnabled === true,
     priceAmount,
     variants: validVariants,
     crossSell,
@@ -171,6 +175,7 @@ export function makeProductData(
     modality: input.modality,
     edition: input.edition || undefined,
     checkoutEnabled: input.checkoutEnabled,
+    waitlistEnabled: input.waitlistEnabled,
     whatsappCta: existing?.whatsappCta ?? true,
     whatsappOnly: existing?.whatsappOnly ?? !existing?.course,
   };

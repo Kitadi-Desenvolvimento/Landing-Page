@@ -22,7 +22,7 @@ export default function ProductCoverCard({
 
   return (
     <div className="relative">
-      {course.whatsappOnly && course.checkoutEnabled !== true ? (
+      {course.whatsappOnly && course.checkoutEnabled !== true && !course.waitlistEnabled ? (
         <div aria-label={course.title} className={cardClass} role="group">
           <CardArtwork
             course={course}
@@ -33,7 +33,7 @@ export default function ProductCoverCard({
         </div>
       ) : (
         <Link
-          aria-label={poster ? `${course.statusLabel}. ${course.title}` : undefined}
+          aria-label={poster ? `${course.waitlistEnabled ? "Lista de espera" : course.statusLabel}. ${course.title}` : undefined}
           className={cardClass}
           href={getProductPath(course)}
         >
@@ -45,7 +45,14 @@ export default function ProductCoverCard({
           />
         </Link>
       )}
-      {course.checkoutEnabled ? (
+      {course.waitlistEnabled ? (
+        <Link
+          className="absolute inset-x-4 bottom-4 z-[5] inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#cda45c] px-4 text-center text-[14px] font-semibold !text-[#2b160f] shadow-[0_8px_20px_rgba(0,0,0,0.28)] hover:bg-[#dab76e]"
+          href={`${getProductPath(course)}/lista-de-espera`}
+        >
+          Entrar na lista de espera
+        </Link>
+      ) : course.checkoutEnabled ? (
         <Link
           className="absolute inset-x-4 bottom-4 z-[5] inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#cda45c] px-4 text-center text-[14px] font-semibold !text-[#2b160f] shadow-[0_8px_20px_rgba(0,0,0,0.28)] transition-colors hover:bg-[#dab76e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           data-analytics-product={course.slug}
@@ -121,7 +128,7 @@ function CardArtwork({
       )}
 
       <p className="absolute left-[-48px] top-[30px] z-[4] w-[196px] -rotate-[40deg] bg-[#7c2434] py-1.5 text-center text-[9px] font-bold uppercase leading-none tracking-[0.06em] text-white shadow-[0_8px_16px_rgba(0,0,0,0.28)]">
-        {course.statusLabel}
+        {course.waitlistEnabled ? "Lista de espera" : course.statusLabel}
       </p>
 
       {poster ? null : (

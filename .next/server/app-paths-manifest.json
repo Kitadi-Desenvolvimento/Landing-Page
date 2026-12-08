@@ -1,8 +1,10 @@
 {
-  "/api/backoffice/services/route": "app/api/backoffice/services/route.js",
-  "/api/backoffice/commercial/route": "app/api/backoffice/commercial/route.js",
-  "/api/backoffice/commercial/[id]/route": "app/api/backoffice/commercial/[id]/route.js",
-  "/api/backoffice/commercial/[id]/payment/route": "app/api/backoffice/commercial/[id]/payment/route.js",
-  "/api/backoffice/notifications/route": "app/api/backoffice/notifications/route.js",
-  "/backoffice/page": "app/backoffice/page.js"
+  "/api/backoffice/attendees/route": "app/api/backoffice/attendees/route.js",
+  "/api/backoffice/waitlist/route": "app/api/backoffice/waitlist/route.js",
+  "/api/site-analytics/route": "app/api/site-analytics/route.js",
+  "/api/mercado/route": "app/api/mercado/route.js",
+  "/backoffice/page": "app/backoffice/page.js",
+  "/produtos/[slug]/page": "app/produtos/[slug]/page.js",
+  "/page": "app/page.js",
+  "/produtos/[slug]/lista-de-espera/page": "app/produtos/[slug]/lista-de-espera/page.js"
 }

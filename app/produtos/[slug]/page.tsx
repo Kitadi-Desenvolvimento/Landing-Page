@@ -142,25 +142,28 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const course = product.data.course;
   if (!course) return <SimpleProductPage product={product.data} />;
   const checkoutEnabled = offersPublicCheckout(product.data);
+  const waitlistEnabled = product.data.waitlistEnabled === true;
 
   return (
     <main className="min-h-svh bg-[#f5f2f1] text-[#211d1e]">
-      <Hero checkoutEnabled={checkoutEnabled} course={course} />
+      <Hero checkoutEnabled={checkoutEnabled} course={course} waitlistEnabled={waitlistEnabled} />
       <Moment course={course} />
       <About course={course} />
       <Audience course={course} />
       {course.results.length > 0 ? <Results course={course} /> : null}
       <Method course={course} />
-      <Investment checkoutEnabled={checkoutEnabled} course={course} />
-      <NextSteps course={course} />
-      <Closing checkoutEnabled={checkoutEnabled} course={course} />
+      <Investment checkoutEnabled={checkoutEnabled} course={course} waitlistEnabled={waitlistEnabled} />
+      {!waitlistEnabled ? <NextSteps course={course} /> : null}
+      <Closing checkoutEnabled={checkoutEnabled} course={course} waitlistEnabled={waitlistEnabled} />
     </main>
   );
 }
 
 function SimpleProductPage({ product }: { product: ProductData }) {
   const checkout = offersPublicCheckout(product);
-  const ctaHref = checkout
+  const ctaHref = product.waitlistEnabled
+    ? `/produtos/${product.slug}/lista-de-espera`
+    : checkout
     ? getCheckoutPath(product)
     : getWhatsAppHref(product);
 
@@ -192,7 +195,7 @@ function SimpleProductPage({ product }: { product: ProductData }) {
             ) : null}
             <div className="mt-8">
               <PrimaryCta href={ctaHref}>
-                {checkout ? "Ir para o checkout" : "Fale connosco no WhatsApp"}
+                {product.waitlistEnabled ? "Entrar na lista de espera" : checkout ? "Ir para o checkout" : "Fale connosco no WhatsApp"}
               </PrimaryCta>
             </div>
           </div>
@@ -215,9 +218,11 @@ function SimpleProductPage({ product }: { product: ProductData }) {
 function Hero({
   course,
   checkoutEnabled,
+  waitlistEnabled,
 }: {
   course: Course;
   checkoutEnabled: boolean;
+  waitlistEnabled: boolean;
 }) {
   return (
     <section className="relative overflow-hidden text-white" style={burgundy}>
@@ -278,7 +283,7 @@ function Hero({
                 </p>
               ) : null}
               <div className="flex flex-col gap-3 sm:flex-row">
-                <JoinCta checkoutEnabled={checkoutEnabled} course={course} />
+                {waitlistEnabled ? <PrimaryCta href={`/produtos/${course.slug}/lista-de-espera`}>Entrar na lista de espera</PrimaryCta> : <JoinCta checkoutEnabled={checkoutEnabled} course={course} />}
                 <GhostCta href="#sobre">Saber mais</GhostCta>
               </div>
             </div>
@@ -480,9 +485,11 @@ function Method({ course }: { course: Course }) {
 function Investment({
   course,
   checkoutEnabled,
+  waitlistEnabled,
 }: {
   course: Course;
   checkoutEnabled: boolean;
+  waitlistEnabled: boolean;
 }) {
   return (
     <section
@@ -493,15 +500,15 @@ function Investment({
       <SectionContainer>
         <p className="section-eyebrow text-[#cda45c]">Aderir</p>
         <h2 className="section-heading mt-5 max-w-[640px]">
-          {checkoutEnabled ? "Inscreva-se" : "Fale connosco no WhatsApp"}
+          {waitlistEnabled ? "Entre na lista de espera" : checkoutEnabled ? "Inscreva-se" : "Fale connosco no WhatsApp"}
         </h2>
         <p className="content-card-copy mt-5 max-w-[620px] text-white/80">
-          {course.investmentIntro}
+          {waitlistEnabled ? "Deixe os seus dados para que a nossa equipa entre em contacto consigo." : course.investmentIntro}
         </p>
 
         <article className="mt-10 flex max-w-[560px] flex-col rounded-[24px] border border-[#cda45c]/45 bg-black/20 px-6 py-8 sm:px-8">
           <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#cda45c]">
-            {checkoutEnabled ? "Investimento" : "WhatsApp"}
+            {waitlistEnabled ? "Lista de espera" : checkoutEnabled ? "Investimento" : "WhatsApp"}
           </p>
           <p className="mt-4 text-[clamp(1.6rem,3vw,2.2rem)] font-bold leading-none tracking-[0.04em]">
             {course.price}
@@ -510,7 +517,7 @@ function Investment({
             {course.format} · {course.modality}
           </p>
           <div className="mt-8">
-            <JoinCta checkoutEnabled={checkoutEnabled} course={course} />
+            {waitlistEnabled ? <PrimaryCta href={`/produtos/${course.slug}/lista-de-espera`}>Entrar na lista de espera</PrimaryCta> : <JoinCta checkoutEnabled={checkoutEnabled} course={course} />}
           </div>
         </article>
 
@@ -572,9 +579,11 @@ function NextSteps({ course }: { course: Course }) {
 function Closing({
   course,
   checkoutEnabled,
+  waitlistEnabled,
 }: {
   course: Course;
   checkoutEnabled: boolean;
+  waitlistEnabled: boolean;
 }) {
   return (
     <section className="px-6 py-16 text-white sm:py-24" style={burgundy}>
@@ -585,7 +594,7 @@ function Closing({
         </p>
         <p className="content-card-copy mt-6 text-white/80">{course.closingNote}</p>
         <div className="mt-10">
-          <JoinCta centered checkoutEnabled={checkoutEnabled} course={course} />
+          {waitlistEnabled ? <PrimaryCta href={`/produtos/${course.slug}/lista-de-espera`}>Entrar na lista de espera</PrimaryCta> : <JoinCta centered checkoutEnabled={checkoutEnabled} course={course} />}
         </div>
       </SectionContainer>
     </section>

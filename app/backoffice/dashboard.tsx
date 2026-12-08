@@ -43,6 +43,7 @@ import BlockDialog from "./block-dialog";
 import VoucherManager from "./vouchers";
 import MoneyInput from "./money-input";
 import ServicesCatalog from "./services-catalog";
+import Waitlist from "./waitlist";
 import ServiceEditor from "./service-editor";
 import { loadServices } from "./service-catalog-client";
 import type { ServiceRecord } from "../lib/service-types";
@@ -57,6 +58,7 @@ const sectionTitles: Record<DashboardSection, { title: string; subtitle: string 
   overview: { title: "Visão geral", subtitle: "Uma leitura rápida da actividade da Kitadi." },
   payments: { title: "Pagamentos", subtitle: "Acompanhe os recebimentos e pedidos recentes." },
   attendees: { title: "Participantes", subtitle: "Consulte inscrições pagas, exporte listas e registe presenças." },
+  waitlist: { title: "Lista de espera", subtitle: "Consulte os interessados e filtre por produto." },
   objectives: { title: "Objectivos", subtitle: "Defina metas, registe o progresso diário e consulte o histórico." },
   commercial: { title: "Área comercial", subtitle: "Oportunidades e acompanhamento de potenciais clientes." },
   funnel: { title: "Funil do site", subtitle: "Visitas, contactos, checkout e pagamentos atribuídos." },
@@ -151,7 +153,7 @@ export default function BackofficeDashboard({
         />
       ) : null}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[270px] flex-col border-r border-[#ece7e4] bg-white px-5 py-6 transition-transform lg:sticky lg:top-0 lg:h-svh lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[270px] flex-col overflow-y-auto border-r border-[#ece7e4] bg-white px-5 py-6 transition-transform lg:sticky lg:top-0 lg:h-svh lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -253,6 +255,7 @@ export default function BackofficeDashboard({
             />
           ) : null}
           {role === "admin" && activeSection === "attendees" ? <Attendees products={catalogProducts} /> : null}
+          {role === "admin" && activeSection === "waitlist" ? <Waitlist products={catalogProducts} /> : null}
           {activeSection === "objectives" ? <Objectives focusId={focus?.section === "objectives" ? focus.id : null} focusNonce={focus?.section === "objectives" ? focus.nonce : 0} /> : null}
           {role === "admin" && activeSection === "commercial" ? (
             <Commercial focusId={focus?.section === "commercial" ? focus.id : null} focusNonce={focus?.section === "commercial" ? focus.nonce : 0} products={catalogProducts} />
@@ -2379,7 +2382,7 @@ function Products({
                         {product.published ? "Publicado" : "Rascunho"}
                       </span>
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-[9px] font-semibold ${product.data.checkoutEnabled === true ? "bg-[#edf4ee] text-[#52765e]" : "bg-[#f3f0ed] text-[#766b66]"}`}>
-                        {product.data.checkoutEnabled === true ? "Pagamento automático" : "WhatsApp"}
+                        {product.data.waitlistEnabled ? "Lista de espera" : product.data.checkoutEnabled === true ? "Pagamento automático" : "WhatsApp"}
                       </span>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -2458,7 +2461,9 @@ function ProductEditor({
       modality: form.get("modality"),
       edition: form.get("edition"),
       published: form.get("published") === "on",
-      checkoutEnabled: form.get("checkoutEnabled") === "on",
+      checkoutEnabled: form.get("salesMode") === "checkout",
+      waitlistEnabled: form.get("salesMode") === "waitlist",
+      crossSell: product?.data.crossSell ?? [],
       priceAmount:
         String(form.get("priceAmount") ?? "").trim() === ""
           ? null
@@ -2602,24 +2607,20 @@ function ProductEditor({
               </p>
             </div>
           ) : null}
-          <div className="rounded-2xl border border-[#eee8e5] bg-[#fcfbfa] p-4">
-            <label className="flex items-start gap-2 text-[11px] font-semibold text-[#5e5552]">
-              <input
-                defaultChecked={product?.data.checkoutEnabled === true}
-                className="mt-0.5 size-4 accent-[#510f1d]"
-                name="checkoutEnabled"
-                type="checkbox"
-              />
-              <span>
-                Activar pagamento automático (WiPay)
-                <span className="mt-1 block font-normal leading-5 text-[#918783]">
-                  Ligado: o cliente paga no checkout. Desligado: o botão leva ao WhatsApp.
-                  Requer preço entre 1 e 99.999 Kz; as formações também precisam de preços
-                  válidos em todas as variantes.
-                </span>
-              </span>
-            </label>
-          </div>
+          <fieldset className="rounded-2xl border border-[#eee8e5] bg-[#fcfbfa] p-4">
+            <legend className="px-1 text-[11px] font-semibold text-[#5e5552]">Forma de adesão</legend>
+            {([
+              ["whatsapp", "WhatsApp"],
+              ["checkout", "Pagamento automático (WiPay)"],
+              ["waitlist", "Activar lista de espera"],
+            ] as const).map(([value, label]) => (
+              <label className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-[#5e5552]" key={value}>
+                <input className="size-4 accent-[#510f1d]" defaultChecked={(product?.data.waitlistEnabled ? "waitlist" : product?.data.checkoutEnabled ? "checkout" : "whatsapp") === value} name="salesMode" type="radio" value={value} />
+                {label}
+              </label>
+            ))}
+            <p className="mt-3 text-[10px] leading-5 text-[#918783]">O WiPay requer preços válidos; a lista de espera recolhe os dados para contacto.</p>
+          </fieldset>
           <p className="text-[10px] leading-5 text-[#918783]">
             Produtos novos ficam disponíveis para contacto via WhatsApp. Para a imagem, use um caminho como /produtos/imagem.png e coloque o ficheiro na pasta public. Preços em Kz, sem separadores.
           </p>
@@ -3380,6 +3381,7 @@ function Icon({ name }: { name: string }) {
     payments: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18M7 15h3" /></>,
     objectives: <><path d="M5 19V5m0 14h15" /><path d="m8 15 3-4 3 2 5-6" /><circle cx="19" cy="7" r="1" /></>,
     commercial: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6" /></>,
+    waitlist: <><path d="M4 5h16M4 10h16M4 15h10M4 20h10" /><circle cx="18" cy="18" r="3" /></>,
     funnel: <><path d="M3 4h18l-7 8v6l-4 2v-8L3 4Z" /></>,
     products: <><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></>,
     team: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6" /></>,
