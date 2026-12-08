@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { productDateLabel } from "./lib/product-date-label";
 import {
   getProductPath,
   getCheckoutPath,
@@ -16,6 +17,8 @@ export default function ProductCoverCard({
 }) {
   const poster = course.coverImage;
   const portrait = course.imageMode === "photo";
+  const dateLabel = productDateLabel(course.statusLabel);
+  const hasAction = Boolean(course.waitlistEnabled || course.checkoutEnabled || course.whatsappCta);
   const cardClass = `group relative block aspect-[3/5] overflow-hidden rounded-[32px] !text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#cda45c] ${
     portrait && !poster ? "bg-[#6a6a70]" : "bg-[#3b0a15]"
   }`;
@@ -29,11 +32,13 @@ export default function ProductCoverCard({
             poster={poster}
             portrait={portrait}
             priority={priority}
+            hasAction={hasAction}
+            dateLabel={dateLabel}
           />
         </div>
       ) : (
         <Link
-          aria-label={poster ? `${course.waitlistEnabled ? "Lista de espera" : course.statusLabel}. ${course.title}` : undefined}
+          aria-label={poster ? [dateLabel, course.title].filter(Boolean).join(". ") : undefined}
           className={cardClass}
           href={getProductPath(course)}
         >
@@ -42,6 +47,8 @@ export default function ProductCoverCard({
             poster={poster}
             portrait={portrait}
             priority={priority}
+            hasAction={hasAction}
+            dateLabel={dateLabel}
           />
         </Link>
       )}
@@ -62,14 +69,18 @@ export default function ProductCoverCard({
         </Link>
       ) : course.whatsappCta ? (
         <a
-          className="absolute inset-x-4 bottom-4 z-[5] inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-center text-[14px] font-semibold !text-[#12321d] shadow-[0_8px_20px_rgba(0,0,0,0.28)] transition-colors hover:bg-[#49df7d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className={`absolute inset-x-4 bottom-4 z-[5] inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-4 text-center text-[14px] font-semibold shadow-[0_8px_20px_rgba(0,0,0,0.28)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+            course.slug === "bussola-do-kitadi"
+              ? "bg-[#cda45c] !text-[#2b160f] hover:bg-[#dab76e]"
+              : "bg-[#25D366] !text-[#12321d] hover:bg-[#49df7d]"
+          }`}
           data-analytics-product={course.slug}
           href={getWhatsAppHref(course)}
           rel="noopener noreferrer"
           target="_blank"
         >
           <WhatsAppIcon />
-          Falar com o comercial
+          {course.slug === "bussola-do-kitadi" ? "Fale connosco" : "Falar com o comercial"}
         </a>
       ) : null}
     </div>
@@ -81,11 +92,15 @@ function CardArtwork({
   poster,
   portrait,
   priority,
+  hasAction,
+  dateLabel,
 }: {
   course: ProductListing;
   poster?: string;
   portrait: boolean;
   priority: boolean;
+  hasAction: boolean;
+  dateLabel: string | null;
 }) {
   return (
     <>
@@ -108,7 +123,7 @@ function CardArtwork({
           src="/neuza-pinto.jpg"
         />
       ) : (
-        <div className="absolute inset-x-4 top-6 bottom-[34%]">
+        <div className={`absolute inset-x-4 top-6 ${hasAction ? "bottom-[50%]" : "bottom-[34%]"}`}>
           <Image
             alt={course.alt}
             className="object-contain object-center"
@@ -127,12 +142,14 @@ function CardArtwork({
         />
       )}
 
-      <p className="absolute left-[-48px] top-[30px] z-[4] w-[196px] -rotate-[40deg] bg-[#7c2434] py-1.5 text-center text-[9px] font-bold uppercase leading-none tracking-[0.06em] text-white shadow-[0_8px_16px_rgba(0,0,0,0.28)]">
-        {course.waitlistEnabled ? "Lista de espera" : course.statusLabel}
-      </p>
+      {dateLabel ? (
+        <p className="absolute left-[-48px] top-[30px] z-[4] w-[196px] -rotate-[40deg] bg-[#7c2434] py-1.5 text-center text-[9px] font-bold uppercase leading-none tracking-[0.06em] text-white shadow-[0_8px_16px_rgba(0,0,0,0.28)]">
+          {dateLabel}
+        </p>
+      ) : null}
 
       {poster ? null : (
-        <div className="absolute inset-x-0 bottom-0 z-[3] px-5 pb-5 text-white sm:px-6 sm:pb-6">
+        <div className={`absolute inset-x-0 z-[3] px-5 text-white sm:px-6 ${hasAction ? "bottom-20" : "bottom-0 pb-5 sm:pb-6"}`}>
           <p className="text-[clamp(2.35rem,3.4vw,3.15rem)] font-bold leading-none tracking-[0.02em] text-white">
             {course.shortName}
           </p>

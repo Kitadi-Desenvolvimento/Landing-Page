@@ -2537,7 +2537,7 @@ function ProductEditor({
             <ProductField defaultValue={product?.data.shortName} label="Nome curto" name="shortName" required />
             <ProductField defaultValue={product?.data.category} label="Categoria" name="category" required />
             <ProductField defaultValue={product?.data.modality} label="Modalidade" name="modality" required />
-            <ProductField defaultValue={product?.data.statusLabel} label="Etiqueta" name="statusLabel" required />
+            <ProductField defaultValue={product?.data.statusLabel} label="Etiqueta (use uma data para mostrar faixa)" name="statusLabel" required />
             <ProductField defaultValue={product?.data.edition} label="Edição (opcional)" name="edition" />
             <ProductField defaultValue={product?.data.image} label="Imagem (caminho em /public)" name="image" required />
           </div>

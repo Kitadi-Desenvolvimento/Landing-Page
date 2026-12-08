@@ -6,30 +6,10 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/backoffice/page": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/backoffice/page.js"
-    ],
     "/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/page.js"
-    ],
-    "/api/backoffice/notifications/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/notifications/route.js"
-    ],
-    "/api/backoffice/profile/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/profile/route.js"
-    ],
-    "/api/backoffice/command/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/command/route.js"
     ],
     "/api/mercado/route": [
       "static/chunks/webpack.js",
@@ -41,35 +21,15 @@
       "static/chunks/main-app.js",
       "static/chunks/app/api/site-analytics/route.js"
     ],
-    "/api/backoffice/waitlist/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/waitlist/route.js"
-    ],
-    "/api/backoffice/products/[slug]/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/products/[slug]/route.js"
-    ],
     "/produtos/[slug]/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/produtos/[slug]/page.js"
     ],
-    "/produtos/[slug]/lista-de-espera/page": [
+    "/produtos/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/produtos/[slug]/lista-de-espera/page.js"
-    ],
-    "/api/waitlist/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/waitlist/route.js"
-    ],
-    "/api/backoffice/attendees/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/attendees/route.js"
+      "static/chunks/app/produtos/page.js"
     ]
   }
 }

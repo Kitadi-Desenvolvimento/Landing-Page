@@ -641,7 +641,7 @@ export const courses: Course[] = [
 export const productListings: ProductListing[] = [
   ...courses.map((course) => ({
     ...course,
-    whatsappCta: course.slug === "finance-date",
+    whatsappCta: course.slug === "finance-date" || course.slug === "bussola-do-kitadi",
     whatsappOnly: course.slug === "finance-date",
     waitlistEnabled: true,
   })),

@@ -1,6 +1,6 @@
 import type { ProductCrossSell, ProductData } from "../product-types";
-import { maxProductPriceKz } from "../course-data";
-import { formatKzAmount, parseKzMinorUnits, minorUnitsToKz } from "./money";
+import { maxProductPriceKz } from "../course-data.ts";
+import { formatKzAmount, parseKzMinorUnits, minorUnitsToKz } from "./money.ts";
 
 export type ProductVariantInput = {
   id: string;
@@ -168,7 +168,7 @@ export function makeProductData(
     shortName: input.shortName,
     tagline: input.tagline,
     image: input.image,
-    coverImage: existing?.coverImage ?? input.image,
+    coverImage: existing ? existing.coverImage : input.image,
     alt: input.title,
     statusLabel: input.statusLabel,
     imageMode: existing?.imageMode ?? "object",
@@ -215,7 +215,7 @@ export function makeProductData(
       shortName: input.shortName,
       tagline: input.tagline,
       image: input.image,
-      coverImage: existing.course.coverImage ?? input.image,
+      coverImage: existing.course.coverImage,
       alt: input.title,
       statusLabel: input.statusLabel,
       modality: input.modality,
