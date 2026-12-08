@@ -4,15 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
-  addCartLine,
   CART_EVENT,
+  CART_LIMIT,
   clearCart,
   readCart,
   removeCartLine,
   type StoredCartLine,
 } from "../cart-storage";
 import { resolveCrossSell, type CartCatalogEntry, type CrossSellOffer } from "../lib/cross-sell";
-import CheckoutCompanions from "../formacoes/[slug]/inscricao/checkout-companions";
+import CrossSellModal from "../formacoes/[slug]/inscricao/cross-sell-modal";
 import { getSiteAnalyticsSessionId } from "../lib/site-analytics-client";
 import {
   formatStudentPrice,
@@ -26,6 +26,7 @@ import StudentVerification, {
 } from "../formacoes/[slug]/inscricao/student-verification";
 import VoucherCodeField, { type VoucherQuote } from "../voucher-code-field";
 import { sumKzAmounts } from "../lib/money";
+import { crossSellTotal } from "../lib/cross-sell-total";
 
 function subscribe(callback: () => void) {
   window.addEventListener(CART_EVENT, callback);
@@ -88,7 +89,7 @@ export default function CartView({
   const [reviewing, setReviewing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [offerNote, setOfferNote] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [details, setDetails] = useState({ name: "", email: "", phone: "", companyName: "" });
 
   useEffect(() => {
@@ -120,30 +121,15 @@ export default function CartView({
   ));
   const checkoutTotal = voucherQuote?.amountKz ?? total;
   const source = catalog.find((item) => item.slug === payable[0]?.slug);
-  const suggestions = (source ? resolveCrossSell(source, catalog) : [])
-    .filter((item) => item.slug !== payable[0]?.slug);
   const selectedSlugs = lines.map((line) => line.slug);
+  const suggestions = (source ? resolveCrossSell(source, catalog.filter(
+    (item) => item.slug === source.slug || !selectedSlugs.includes(item.slug),
+  )) : []).slice(0, Math.max(0, CART_LIMIT - payable.length));
+  const priceOf = (amount: number) => verifiedStudent ? studentDiscountedAmount(amount) : amount;
 
-  function toggleSuggestion(offer: CrossSellOffer) {
-    setVoucherQuote(null);
-    if (selectedSlugs.includes(offer.slug)) {
-      removeCartLine(offer.slug);
-      setOfferNote("");
-      return;
-    }
-    const result = addCartLine({
-      slug: offer.slug,
-      variantId: offer.variantId,
-      title: offer.title,
-      variantLabel: offer.variantLabel,
-      amountKz: offer.amountKz,
-      image: offer.image,
-    });
-    setOfferNote(
-      result === "full"
-        ? "O carrinho já tem 6 produtos. Retire um para acrescentar outro."
-        : "",
-    );
+  function startPayment() {
+    if (suggestions.length > 0) setShowSuggestions(true);
+    else void pay([], voucherQuote);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -159,22 +145,26 @@ export default function CartView({
     setReviewing(true);
   }
 
-  async function pay() {
+  async function pay(extras: CrossSellOffer[], quote: VoucherQuote | null) {
     setSubmitting(true);
     setError("");
+    const expectedTotal = crossSellTotal(total, extras, priceOf, quote);
     try {
       const response = await fetch("/api/payments/charges", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          items: payable.map((line) => ({ courseSlug: line.slug, variantId: line.variantId })),
+          items: [
+            ...payable.map((line) => ({ courseSlug: line.slug, variantId: line.variantId })),
+            ...extras.map((item) => ({ courseSlug: item.slug, variantId: item.variantId })),
+          ],
           name: details.name,
           email: details.email,
           phone: details.phone,
           companyName: details.companyName,
           analyticsSessionId: getSiteAnalyticsSessionId(),
           ...(verifiedStudent ? { studentToken: verifiedStudent.token } : {}),
-          ...(voucherQuote ? { voucherCode: voucherQuote.code } : {}),
+          ...(quote ? { voucherCode: quote.code } : {}),
         }),
       });
       const result: unknown = await response.json();
@@ -185,13 +175,14 @@ export default function CartView({
         throw new Error(message);
       }
       if (isFreeVoucherResult(result)) {
+        if (expectedTotal !== 0) throw new Error("O valor devolvido não corresponde a esta compra.");
         clearCart();
         window.location.assign(
           `/checkout/retorno?status=success&reference=${encodeURIComponent(result.reference)}`,
         );
         return;
       }
-      if (!isCheckoutUrl(result) || result.amount !== checkoutTotal) {
+      if (!isCheckoutUrl(result) || result.amount !== expectedTotal) {
         throw new Error("O serviço de pagamentos devolveu dados inválidos.");
       }
       clearCart();
@@ -242,14 +233,6 @@ export default function CartView({
             </div>
           ) : (
             <>
-            <CheckoutCompanions
-              className="mb-6"
-              amountLabel={(amount) => formatStudentPrice(verifiedStudent ? studentDiscountedAmount(amount) : amount)}
-              selectedSlugs={selectedSlugs}
-              suggestions={suggestions}
-              onToggle={toggleSuggestion}
-            />
-            {offerNote ? <p className="mb-6 text-sm text-[#a43832]">{offerNote}</p> : null}
             <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.9fr)]">
               {reviewing ? (
                 <section className="rounded-[28px] border border-[#e7e1df] bg-white p-6 sm:p-8">
@@ -295,7 +278,7 @@ export default function CartView({
                     <button
                       className="min-h-12 flex-1 rounded-full bg-[#510f1d] px-5 text-sm font-semibold text-white disabled:opacity-60"
                       disabled={submitting || payable.length === 0}
-                      onClick={() => void pay()}
+                      onClick={startPayment}
                       type="button"
                     >
                       {submitting ? "A preparar pagamento…" : checkoutTotal === 0 ? "Confirmar oferta" : "Confirmar e pagar"}
@@ -381,6 +364,20 @@ export default function CartView({
           )}
         </SectionContainer>
       </section>
+      {showSuggestions ? (
+        <CrossSellModal
+          amountLabel={formatStudentPrice}
+          baseAmount={total}
+          baseItems={payable.map((line) => ({ courseSlug: line.slug, variantId: line.variantId }))}
+          email={details.email}
+          onClose={() => setShowSuggestions(false)}
+          onContinue={(offers, quote) => { setShowSuggestions(false); void pay(offers, quote); }}
+          priceOf={priceOf}
+          studentToken={verifiedStudent?.token}
+          suggestions={suggestions}
+          voucher={voucherQuote}
+        />
+      ) : null}
     </main>
   );
 }

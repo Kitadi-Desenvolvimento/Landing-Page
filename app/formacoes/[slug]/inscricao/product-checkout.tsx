@@ -3,18 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { addCartLine, removeCartLine } from "../../../cart-storage";
 import { getProductPath } from "../../../course-data";
 import type { ProductData } from "../../../product-types";
 import type { CrossSellOffer } from "../../../lib/cross-sell";
-import CheckoutCompanions from "./checkout-companions";
+import CrossSellModal from "./cross-sell-modal";
 import { getSiteAnalyticsSessionId } from "../../../lib/site-analytics-client";
 import SectionContainer from "../../../section-container";
 import SiteHeader from "../../../site-header";
 import { formatStudentPrice, studentDiscountedAmount, studentDiscountPercent } from "../../../lib/student-discount";
 import StudentVerification, { type VerifiedStudent } from "./student-verification";
 import VoucherCodeField, { type VoucherQuote } from "../../../voucher-code-field";
-import { sumKzAmounts } from "../../../lib/money";
+import { crossSellTotal } from "../../../lib/cross-sell-total";
 
 type ChargeDetails = {
   checkoutUrl: string;
@@ -79,35 +78,17 @@ export default function ProductCheckout({
     phone: "",
     companyName: "",
   });
-  const [extraSlugs, setExtraSlugs] = useState<string[]>([]);
-  const extras = suggestions.filter((item) => extraSlugs.includes(item.slug));
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const priceOf = (amountKz: number) =>
     verifiedStudent ? studentDiscountedAmount(amountKz) : amountKz;
   const total = product.priceAmount === undefined
     ? undefined
-    : sumKzAmounts([priceOf(product.priceAmount), ...extras.map((item) => priceOf(item.amountKz))]);
+    : priceOf(product.priceAmount);
   const checkoutTotal = voucherQuote?.amountKz ?? total ?? 0;
 
-  function toggleExtra(offer: CrossSellOffer) {
-    setVoucherQuote(null);
-    const selected = extraSlugs.includes(offer.slug);
-    if (selected) {
-      removeCartLine(offer.slug);
-    } else {
-      addCartLine({
-        slug: offer.slug,
-        variantId: offer.variantId,
-        title: offer.title,
-        variantLabel: offer.variantLabel,
-        amountKz: offer.amountKz,
-        image: offer.image,
-      });
-    }
-    setExtraSlugs((current) =>
-      selected
-        ? current.filter((slug) => slug !== offer.slug)
-        : [...current, offer.slug],
-    );
+  function startPayment() {
+    if (suggestions.length > 0) setShowSuggestions(true);
+    else void confirmPayment([], voucherQuote);
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -123,9 +104,10 @@ export default function ProductCheckout({
     setReviewingDetails(true);
   }
 
-  async function confirmPayment() {
+  async function confirmPayment(extras: CrossSellOffer[], quote: VoucherQuote | null) {
     setIsSubmitting(true);
     setError("");
+    const expectedTotal = crossSellTotal(total ?? 0, extras, priceOf, quote);
 
     try {
       const response = await fetch("/api/payments/charges", {
@@ -149,7 +131,7 @@ export default function ProductCheckout({
           companyName: details.companyName,
           analyticsSessionId: getSiteAnalyticsSessionId(),
           ...(verifiedStudent ? { studentToken: verifiedStudent.token } : {}),
-          ...(voucherQuote ? { voucherCode: voucherQuote.code } : {}),
+          ...(quote ? { voucherCode: quote.code } : {}),
         }),
       });
       const result: unknown = await response.json();
@@ -164,7 +146,7 @@ export default function ProductCheckout({
         throw new Error(message);
       }
       if (isFreeVoucherResult(result)) {
-        if (checkoutTotal !== 0) {
+        if (expectedTotal !== 0) {
           throw new Error("O valor devolvido não corresponde a esta compra.");
         }
         window.location.assign(
@@ -172,7 +154,7 @@ export default function ProductCheckout({
         );
         return;
       }
-      if (!isChargeDetails(result) || result.amount !== checkoutTotal) {
+      if (!isChargeDetails(result) || result.amount !== expectedTotal) {
         throw new Error("O serviço de pagamentos devolveu dados inválidos.");
       }
       window.location.assign(result.checkoutUrl);
@@ -218,13 +200,6 @@ export default function ProductCheckout({
 
       <section className="px-6 py-10 sm:py-14">
         <SectionContainer className="max-w-[920px]">
-          <CheckoutCompanions
-            className="mb-6"
-            amountLabel={(amount) => formatStudentPrice(priceOf(amount))}
-            selectedSlugs={extraSlugs}
-            suggestions={suggestions}
-            onToggle={toggleExtra}
-          />
           <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1.7fr)_minmax(280px,0.9fr)] lg:gap-7">
             {reviewingDetails ? (
               <section
@@ -241,13 +216,7 @@ export default function ProductCheckout({
                 <div className="mt-5">
                   <VoucherCodeField
                     email={details.email}
-                    items={[
-                      { courseSlug: product.slug, variantId: "default" },
-                      ...extras.map((item) => ({
-                        courseSlug: item.slug,
-                        variantId: item.variantId,
-                      })),
-                    ]}
+                    items={[{ courseSlug: product.slug, variantId: "default" }]}
                     onChange={setVoucherQuote}
                     studentToken={verifiedStudent?.token}
                     value={voucherQuote}
@@ -260,7 +229,6 @@ export default function ProductCheckout({
                     ["Telemóvel", details.phone],
                     ...(details.companyName ? [["Empresa", details.companyName]] : []),
                     ["Produto", product.title],
-                    ...extras.map((item) => [item.title, formatStudentPrice(priceOf(item.amountKz))]),
                     ...(verifiedStudent && product.priceAmount !== undefined
                       ? [["Desconto de aluno", `${studentDiscountPercent(product.priceAmount)}%`]]
                       : []),
@@ -290,7 +258,7 @@ export default function ProductCheckout({
                   <button
                     className="min-h-12 flex-1 rounded-full bg-[#510f1d] px-5 text-sm font-semibold text-white disabled:opacity-60"
                     disabled={isSubmitting}
-                    onClick={() => void confirmPayment()}
+                    onClick={startPayment}
                     type="button"
                   >
                     {isSubmitting ? "A preparar pagamento…" : checkoutTotal === 0 ? "Confirmar oferta" : "Confirmar e pagar"}
@@ -405,11 +373,6 @@ export default function ProductCheckout({
                   <h2 className="mt-1 text-lg font-bold">{product.title}</h2>
                 </div>
               </div>
-              {extras.map((item) => (
-                <p className="mt-3 text-sm text-[#716a69]" key={item.slug}>
-                  + {item.title} · {formatStudentPrice(priceOf(item.amountKz))}
-                </p>
-              ))}
               <p className="mt-4 border-t border-[#eee8e5] pt-4 text-xl font-bold text-[#510f1d]">
                 {formatStudentPrice(checkoutTotal)}
               </p>
@@ -425,6 +388,20 @@ export default function ProductCheckout({
           </div>
         </SectionContainer>
       </section>
+      {showSuggestions && total !== undefined ? (
+        <CrossSellModal
+          amountLabel={formatStudentPrice}
+          baseAmount={total}
+          baseItems={[{ courseSlug: product.slug, variantId: "default" }]}
+          email={details.email}
+          onClose={() => setShowSuggestions(false)}
+          onContinue={(offers, quote) => { setShowSuggestions(false); void confirmPayment(offers, quote); }}
+          priceOf={priceOf}
+          studentToken={verifiedStudent?.token}
+          suggestions={suggestions}
+          voucher={voucherQuote}
+        />
+      ) : null}
     </main>
   );
 }

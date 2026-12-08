@@ -12,7 +12,7 @@ export type VoucherQuote = {
   amountKz: number;
 };
 
-type VoucherItem = {
+export type VoucherItem = {
   courseSlug: string;
   variantId?: string;
 };
@@ -46,6 +46,33 @@ function voucherErrorMessage(error: unknown) {
     return "O voucher não acumula com o desconto de aluno. Remova o desconto de aluno para o utilizar.";
   }
   return "Não foi possível validar o voucher. Tente novamente.";
+}
+
+export async function validateVoucherQuote({
+  code,
+  email,
+  items,
+  studentToken,
+}: {
+  code: string;
+  email: string;
+  items: VoucherItem[];
+  studentToken?: string;
+}): Promise<VoucherQuote> {
+  const response = await fetch("/api/payments/vouchers/validate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, email, items, ...(studentToken ? { studentToken } : {}) }),
+  });
+  const result: unknown = await response.json();
+  if (!response.ok) {
+    const reason = typeof result === "object" && result !== null && "error" in result
+      ? result.error
+      : null;
+    throw new Error(voucherErrorMessage(reason));
+  }
+  if (!isVoucherQuote(result)) throw new Error("O serviço de vouchers devolveu uma resposta inválida.");
+  return result;
 }
 
 export default function VoucherCodeField({
@@ -82,31 +109,9 @@ export default function VoucherCodeField({
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/payments/vouchers/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code,
-          email,
-          items: items.map((item) => ({
-            courseSlug: item.courseSlug,
-            ...(item.variantId ? { variantId: item.variantId } : {}),
-          })),
-          ...(studentToken ? { studentToken } : {}),
-        }),
-      });
-      const result: unknown = await response.json();
-      if (!response.ok) {
-        const reason = typeof result === "object" && result !== null && "error" in result
-          ? result.error
-          : null;
-        throw new Error(voucherErrorMessage(reason));
-      }
-      if (!isVoucherQuote(result)) {
-        throw new Error("O serviço de vouchers devolveu uma resposta inválida.");
-      }
-      setCode(result.code);
-      onChange(result);
+      const quote = await validateVoucherQuote({ code, email, items, studentToken });
+      setCode(quote.code);
+      onChange(quote);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível validar o voucher.");
       onChange(null);
