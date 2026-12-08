@@ -373,6 +373,7 @@ export default function CartView({
           onClose={() => setShowSuggestions(false)}
           onContinue={(offers, quote) => { setShowSuggestions(false); void pay(offers, quote); }}
           priceOf={priceOf}
+          sourceTitle={source?.title ?? payable[0]?.title ?? ""}
           studentToken={verifiedStudent?.token}
           suggestions={suggestions}
           voucher={voucherQuote}

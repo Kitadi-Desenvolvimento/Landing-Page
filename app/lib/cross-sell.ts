@@ -1,6 +1,6 @@
-import { offersPublicCheckout } from "../course-data";
+import { offersPublicCheckout } from "../course-data.ts";
 import type { ProductCrossSell, ProductData } from "../product-types";
-import { parseKzMinorUnits } from "./money";
+import { parseKzMinorUnits } from "./money.ts";
 
 export type CartVariant = {
   id: string;
@@ -63,6 +63,8 @@ export function toCartCatalog(product: ProductData): CartCatalogEntry | null {
 }
 
 const pairedReasons: Record<string, string> = {
+  "o-negocio-e-meu>janeiro-comeca-em-novembro":
+    "Organize os seus rendimentos, antecipe as despesas das festas e prepare Janeiro com um plano financeiro mais estruturado.",
   "desafio-aprendiz>tea-and-money-talks":
     "Quinze dias põem a casa em ordem. Em Morro Bento, o Tea & Money Talks senta-o à mesa para ver em que fase está: ganhar, proteger ou multiplicar, e sair com o plano de 2027. Leve os dois e o hábito vira uma decisão.",
   "tea-and-money-talks>desafio-aprendiz":
@@ -70,11 +72,11 @@ const pairedReasons: Record<string, string> = {
 };
 
 function autoReason(sourceTitle: string, suggestion: { title: string; tagline: string }) {
-  const about = suggestion.tagline.replace(/\.+$/, "").trim();
+  const about = suggestion.tagline.replace(/\s+/g, " ").trim();
   if (about) {
-    return `${about}. Entra no mesmo pagamento de ${sourceTitle}.`;
+    return about;
   }
-  return `${suggestion.title} entra no mesmo pagamento.`;
+  return `Acrescente ${suggestion.title} à sua compra de ${sourceTitle}.`;
 }
 
 function offerReason(

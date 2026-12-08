@@ -397,6 +397,7 @@ export default function ProductCheckout({
           onClose={() => setShowSuggestions(false)}
           onContinue={(offers, quote) => { setShowSuggestions(false); void confirmPayment(offers, quote); }}
           priceOf={priceOf}
+          sourceTitle={product.title}
           studentToken={verifiedStudent?.token}
           suggestions={suggestions}
           voucher={voucherQuote}
