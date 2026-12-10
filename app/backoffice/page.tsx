@@ -31,7 +31,8 @@ import {
   getCommercialSummary,
   type CommercialSummary,
 } from "../lib/commercial";
-import { toDashboardProduct, type ProductSales } from "./dashboard-data";
+import { dashboardNavigation, toDashboardProduct, type ProductSales } from "./dashboard-data";
+import { podeAbrirSecao } from "./navigation";
 import type { SiteAnalyticsSummary } from "../lib/site-analytics-types";
 
 export const metadata: Metadata = {
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function BackofficePage() {
+export default async function BackofficePage({ searchParams }: { searchParams: Promise<{ section?: string | string[]; focus?: string | string[] }> }) {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getUser();
   const user = data.user;
@@ -48,6 +49,13 @@ export default async function BackofficePage() {
   if (!user || (role !== "admin" && role !== "manager" && role !== "collaborator")) {
     redirect("/backoffice/login");
   }
+  const params = await searchParams;
+  const requestedSection = dashboardNavigation.find((item) => item.id === params.section)?.id;
+  const initialSection = requestedSection && podeAbrirSecao(role, requestedSection)
+    ? requestedSection
+    : role === "admin" ? "overview" : "objectives";
+  if (initialSection === "relatorios") redirect("/backoffice/relatorios");
+  const initialFocus = typeof params.focus === "string" && params.focus.length <= 200 ? params.focus : null;
 
   let catalogReady = true;
   let catalog: Awaited<ReturnType<typeof getAdminProducts>> = [];
@@ -152,6 +160,8 @@ export default async function BackofficePage() {
       catalogReady={catalogReady}
       email={user.email ?? ""}
       role={role}
+      initialSection={initialSection}
+      initialFocus={initialFocus}
       paymentSummary={paymentSummary}
       payments={payments}
       paymentsReady={paymentsReady}

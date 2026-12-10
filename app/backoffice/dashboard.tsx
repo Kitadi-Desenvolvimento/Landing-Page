@@ -12,16 +12,16 @@ import QrCodeGenerator from "../components/QrCodeGenerator";
 import { EbookCopyButton, EbookUploader } from "./ebook-tools";
 import Objectives from "./objectives";
 import CommandDashboard from "./command-dashboard";
-import NameButton from "./name-button";
-import NotificationBell from "./notification-bell";
+import BackofficeShell, { Icon } from "./backoffice-shell";
+import { PageIntro, SectionHeading, SimpleStat } from "./ui";
 import { ExpensesPanel, FinancePanel } from "./finance";
 import { PaymentReconciliationCell, ReconciliationPanel } from "./reconciliation";
 import { DateField, localInputToIso } from "./date-field";
 import { ImportContactsModal } from "./import-contacts-modal";
 import {
-  dashboardNavigation,
   formatKz,
   formatPaymentDate,
+  type BackofficeRole,
   type DashboardProduct,
   type DashboardSection,
   type ProductAnalytics,
@@ -29,6 +29,7 @@ import {
   type SiteAnalyticsSummary,
   toDashboardProduct,
 } from "./dashboard-data";
+import { podeAbrirSecao } from "./navigation";
 import type { ProductRecord } from "../product-types";
 import { ScrollTable } from "./scroll-table";
 import CommercialReportExport from "./commercial-report-export";
@@ -46,6 +47,7 @@ import ServicesCatalog from "./services-catalog";
 import Waitlist from "./waitlist";
 import ServiceEditor from "./service-editor";
 import { loadServices } from "./service-catalog-client";
+import { obterEquipaRelatorios, actualizarPerfilRelatorios } from "./relatorios/actions";
 import type { ServiceRecord } from "../lib/service-types";
 import {
   formatKzInput,
@@ -54,22 +56,6 @@ import {
   sumKzAmounts,
 } from "../lib/money";
 
-const sectionTitles: Record<DashboardSection, { title: string; subtitle: string }> = {
-  overview: { title: "Visão geral", subtitle: "Uma leitura rápida da actividade da Kitadi." },
-  payments: { title: "Pagamentos", subtitle: "Acompanhe os recebimentos e pedidos recentes." },
-  attendees: { title: "Participantes", subtitle: "Consulte inscrições pagas, exporte listas e registe presenças." },
-  waitlist: { title: "Lista de espera", subtitle: "Consulte os interessados e filtre por produto." },
-  objectives: { title: "Objectivos", subtitle: "Defina metas, registe o progresso diário e consulte o histórico." },
-  commercial: { title: "Área comercial", subtitle: "Oportunidades e acompanhamento de potenciais clientes." },
-  funnel: { title: "Funil do site", subtitle: "Visitas, contactos, checkout e pagamentos atribuídos." },
-  products: { title: "Catálogo", subtitle: "Produtos e serviços da Kitadi." },
-  vouchers: { title: "Vouchers", subtitle: "Crie ofertas e códigos de desconto para os clientes." },
-  team: { title: "Equipa e acessos", subtitle: "Gerir funções, convites e atribuições às áreas." },
-};
-
-const workspaceNavigation = dashboardNavigation.filter((item) => item.group === "workspace");
-const manageNavigation = dashboardNavigation.filter((item) => item.group === "manage");
-type BackofficeRole = "admin" | "manager" | "collaborator";
 const crmManualPaymentMethods = [
   "Numerário",
   "Transferência bancária",
@@ -96,6 +82,8 @@ export default function BackofficeDashboard({
   reconciliationReady,
   finance,
   financeReady,
+  initialSection,
+  initialFocus,
 }: {
   email: string;
   role: BackofficeRole;
@@ -117,127 +105,29 @@ export default function BackofficeDashboard({
   reconciliationReady: boolean;
   finance: FinanceData | null;
   financeReady: boolean;
+  initialSection: DashboardSection;
+  initialFocus: string | null;
 }) {
   const [catalogProducts, setCatalogProducts] = useState(products);
   const [activeSection, setActiveSection] = useState<DashboardSection>(
-    role === "admin" ? "overview" : "objectives",
+    initialSection,
   );
-  const [focus, setFocus] = useState<{ section: DashboardSection; id: string; nonce: number } | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const page = sectionTitles[activeSection];
-  const visibleWorkspaceNavigation = role === "admin"
-    ? workspaceNavigation
-    : workspaceNavigation.filter((item) => item.id === "objectives");
-  const visibleManageNavigation = role === "admin"
-    ? manageNavigation
-    : role === "manager"
-      ? dashboardNavigation.filter((item) => item.id === "team")
-      : [];
+  const [focus, setFocus] = useState<{ section: DashboardSection; id: string; nonce: number } | null>(
+    initialFocus ? { section: initialSection, id: initialFocus, nonce: 0 } : null,
+  );
 
   function navigate(section: DashboardSection, targetId: string | null = null) {
-    const visible = role === "admin" || section === "objectives" || (role === "manager" && section === "team");
-    if (!visible) return;
+    if (section === "relatorios") {
+      window.location.assign("/backoffice/relatorios");
+      return;
+    }
+    if (!podeAbrirSecao(role, section)) return;
     setActiveSection(section);
     setFocus(targetId ? { section, id: targetId, nonce: Date.now() } : null);
-    setSidebarOpen(false);
   }
 
   return (
-    <div className="min-h-svh bg-[#f7f5f3] text-[#252021] lg:flex">
-      {sidebarOpen ? (
-        <button
-          aria-label="Fechar menu"
-          className="fixed inset-0 z-30 bg-[#211d1e]/40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-          type="button"
-        />
-      ) : null}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[270px] flex-col overflow-y-auto border-r border-[#ece7e4] bg-white px-5 py-6 transition-transform lg:sticky lg:top-0 lg:h-svh lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <a aria-label="Kitadi — abrir site" className="flex items-center gap-3 px-2" href="/" rel="noreferrer" target="_blank">
-          <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-2xl bg-[#510f1d] text-[18px] font-bold text-[#e2bd72]">
-            K
-          </span>
-          <span>
-            <span className="block text-[15px] font-bold tracking-[0.12em] text-[#351018]">
-              KITADI
-            </span>
-            <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#a99d99]">
-              Gestão e crescimento
-            </span>
-          </span>
-        </a>
-
-        <div className="mt-10">
-          <p className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#afa5a1]">
-            Workspace
-          </p>
-          <nav aria-label="Navegação do back office" className="mt-3 space-y-1">
-            {visibleWorkspaceNavigation.map((item) => (
-              <NavButton
-                active={activeSection === item.id}
-                icon={item.id}
-                key={item.id}
-                label={item.label}
-                onClick={() => navigate(item.id)}
-              />
-            ))}
-          </nav>
-        </div>
-
-        <div className="mt-8">
-          <p className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#afa5a1]">
-            Gestão
-          </p>
-          <nav aria-label="Gestão" className="mt-3 space-y-1">
-            {visibleManageNavigation.map((item) => (
-              <NavButton
-                active={activeSection === item.id}
-                icon={item.id}
-                key={item.id}
-                label={item.label}
-                onClick={() => navigate(item.id)}
-              />
-            ))}
-          </nav>
-        </div>
-
-      </aside>
-
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 flex h-[76px] items-center justify-between border-b border-[#ece7e4] bg-white/90 px-5 backdrop-blur-md sm:px-8 lg:px-10">
-          <div className="flex min-w-0 items-center gap-3">
-            <button
-              aria-label="Abrir menu"
-              className="flex size-10 items-center justify-center rounded-xl border border-[#eee8e5] text-[#510f1d] lg:hidden"
-              onClick={() => setSidebarOpen(true)}
-              type="button"
-            >
-              <Icon name="menu" />
-            </button>
-            <div className="min-w-0">
-              <p className="truncate text-[11px] font-medium text-[#a29793]">
-                Back office <span className="mx-1.5">/</span> {page.title}
-              </p>
-              <h1 className="mt-0.5 truncate text-[17px] font-bold text-[#302829]">
-                {page.title}
-              </h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 sm:gap-5">
-            <span className="hidden items-center gap-2 rounded-full border border-[#eee8e5] px-3 py-2 text-[11px] font-semibold text-[#756d69] sm:inline-flex">
-              <span className="size-1.5 rounded-full bg-[#66836c]" />
-              Pagamentos, produtos e analytics reais
-            </span>
-            <NotificationBell onOpen={(section, targetId) => navigate(section, targetId)} />
-            <NameButton email={email} />
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-[1480px] px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
+    <BackofficeShell activeSection={activeSection} email={email} role={role} onNavigate={navigate}>
           {role === "admin" && activeSection === "overview" ? (
             <CommandDashboard onNavigate={navigate} />
           ) : null}
@@ -277,9 +167,7 @@ export default function BackofficeDashboard({
            <VoucherManager products={catalogProducts} />
           ) : null}
           {activeSection === "team" && role !== "collaborator" ? <Team email={email} role={role} /> : null}
-        </main>
-      </div>
-    </div>
+    </BackofficeShell>
   );
 }
 
@@ -2736,6 +2624,12 @@ function Team({ email, role }: { email: string; role: BackofficeRole }) {
     staleTime: queryStaleTime.static,
   });
   const data = teamQuery.data ?? null;
+  const perfis = useQuery({
+    queryKey: ["relatorios", "equipa"],
+    queryFn: () => obterEquipaRelatorios(),
+    enabled: role === "admin",
+    staleTime: queryStaleTime.static,
+  });
   const error = teamQuery.error instanceof Error ? teamQuery.error.message : "";
   const loadTeam = useCallback(async () => {
     await invalidateBackoffice("team");
@@ -2765,6 +2659,7 @@ function Team({ email, role }: { email: string; role: BackofficeRole }) {
         </section>
         <section className="rounded-[22px] border border-[#eee9e6] bg-white p-5 sm:p-7 xl:col-span-2">
           <SectionHeading title="Pessoas e permissões" subtitle="Administradores controlam funções e áreas; gestores só atribuem pessoas às próprias áreas." />
+          {role === "admin" && perfis.error ? <p className="mt-3 text-xs text-red-700" role="alert">Não foi possível carregar os perfis de relatórios. Confirme se as migrações foram aplicadas.</p> : null}
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {data?.users.map((user) => (
               <TeamMemberEditor
@@ -2775,6 +2670,8 @@ function Team({ email, role }: { email: string; role: BackofficeRole }) {
                 onSaved={loadTeam}
                 role={data.role}
                 user={user}
+                perfil={perfis.data?.find((p) => p.user_id === user.id)}
+                onPerfilSaved={() => void perfis.refetch()}
               />
             ))}
             {data?.users.length === 0 ? <p className="text-xs text-[#8d837f]">Ainda não há pessoas atribuídas às áreas visíveis.</p> : null}
@@ -2943,6 +2840,8 @@ function TeamMemberEditor({
   role,
   currentEmail,
   onSaved,
+  perfil,
+  onPerfilSaved,
 }: {
   user: TeamData["users"][number];
   areas: TeamData["areas"];
@@ -2950,6 +2849,8 @@ function TeamMemberEditor({
   role: BackofficeRole;
   currentEmail: string;
   onSaved: () => void;
+  perfil?: { funcao: string; activo: boolean };
+  onPerfilSaved: () => void;
 }) {
   const [selectedRole, setSelectedRole] = useState(
     ["admin", "manager", "collaborator"].includes(user.role) ? user.role : "none",
@@ -3043,6 +2944,7 @@ function TeamMemberEditor({
         {areas.length === 0 ? <span className="text-[10px] text-[#928884]">Sem áreas atribuídas para gerir.</span> : null}
       </div>
       {error ? <p className="mt-2 text-[10px] text-red-700" role="alert">{error}</p> : null}
+      {role === "admin" && perfil ? <ReportProfileEditor key={`${perfil.funcao}-${perfil.activo}`} userId={user.id} perfil={perfil} onSaved={onPerfilSaved} /> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="min-h-8 rounded-full border border-[#e9e3e0] px-4 text-[10px] font-semibold text-[#6d605b] disabled:opacity-50" disabled={saving || deleting} onClick={() => void save()} type="button">
           {saving ? "A guardar…" : "Guardar acessos"}
@@ -3060,6 +2962,27 @@ function TeamMemberEditor({
       </div>
     </article>
   );
+}
+
+function ReportProfileEditor({ userId, perfil, onSaved }: { userId: string; perfil: { funcao: string; activo: boolean }; onSaved: () => void }) {
+  const [funcao, setFuncao] = useState(perfil.funcao);
+  const [activo, setActivo] = useState(perfil.activo);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  async function saveProfile() {
+    setSaving(true); setMessage("");
+    try { await actualizarPerfilRelatorios(userId, funcao, activo); setMessage("Perfil guardado."); onSaved(); }
+    catch (e) { setMessage(e instanceof Error ? e.message : "Não foi possível guardar o perfil."); }
+    finally { setSaving(false); }
+  }
+  return <div className="mt-4 space-y-2 border-t border-[#eee9e6] pt-3">
+    <label className="block text-[10px] font-semibold text-[#766d69]">Função nos relatórios
+      <input className="mt-1 min-h-9 w-full rounded-lg border border-[#e9e3e0] px-3 text-xs" maxLength={120} value={funcao} onChange={(e) => setFuncao(e.target.value)} />
+    </label>
+    <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} /> Colaborador activo nos relatórios</label>
+    <button className="min-h-8 rounded-full border border-[#e9e3e0] px-4 text-[10px] font-semibold text-[#6d605b] disabled:opacity-50" type="button" disabled={saving} onClick={() => void saveProfile()}>{saving ? "A guardar…" : "Guardar perfil"}</button>
+    {message ? <p className="text-xs" role="status">{message}</p> : null}
+  </div>;
 }
 
 function MetricCard({
@@ -3313,93 +3236,12 @@ function paymentMethodLabel(method: string | null) {
   return method.replaceAll("_", " ");
 }
 
-function PageIntro({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
-  return (
-    <div>
-      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#a8792f]">{eyebrow}</p>
-      <h2 className="mt-2 text-[28px] font-bold tracking-[-0.03em] text-[#302829] sm:text-[34px]">{title}</h2>
-      <p className="mt-2 max-w-2xl text-[13px] leading-6 text-[#837a76]">{description}</p>
-    </div>
-  );
-}
-
-function SimpleStat({ label, value, note }: { label: string; value: string; note: string }) {
-  return (
-    <div className="rounded-[18px] border border-[#eee9e6] bg-white p-5">
-      <p className="text-[11px] font-semibold text-[#918783]">{label}</p>
-      <p className="mt-3 text-[20px] font-bold tracking-[-0.03em] text-[#342c2d]">{value}</p>
-      <p className="mt-1.5 text-[10px] text-[#a09793]">{note}</p>
-    </div>
-  );
-}
-
-function SectionHeading({ title, subtitle, action, onAction }: { title: string; subtitle?: string; action?: string; onAction?: () => void }) {
-  return (
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <h3 className="text-[13px] font-bold text-[#352d2e]">{title}</h3>
-        {subtitle ? <p className="mt-1 text-[10px] leading-5 text-[#9b918d]">{subtitle}</p> : null}
-      </div>
-      {action && onAction ? (
-        <button className="shrink-0 text-[10px] font-bold text-[#8a5b38] hover:text-[#510f1d]" onClick={onAction} type="button">
-          {action} <span aria-hidden="true">→</span>
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
 function ProductMetric({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="text-[9px] text-[#a19894] sm:hidden">{label}</p>
       <p className="mt-1 max-w-[150px] truncate text-[10px] font-semibold text-[#655c59] sm:mt-0">{value}</p>
     </div>
-  );
-}
-
-function NavButton({ active, icon, label, onClick }: { active: boolean; icon: string; label: string; onClick: () => void }) {
-  return (
-    <button
-      aria-current={active ? "page" : undefined}
-      className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[12px] font-semibold transition-colors ${
-        active ? "bg-[#f5eeeb] text-[#5a1b29]" : "text-[#77706d] hover:bg-[#faf8f7] hover:text-[#392f30]"
-      }`}
-      onClick={onClick}
-      type="button"
-    >
-      <Icon name={icon} />
-      <span className="flex-1">{label}</span>
-      {active ? <span className="h-5 w-[3px] rounded-full bg-[#a8792f]" /> : null}
-    </button>
-  );
-}
-
-function Icon({ name }: { name: string }) {
-  const paths: Record<string, React.ReactNode> = {
-    overview: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
-    payments: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18M7 15h3" /></>,
-    objectives: <><path d="M5 19V5m0 14h15" /><path d="m8 15 3-4 3 2 5-6" /><circle cx="19" cy="7" r="1" /></>,
-    commercial: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6" /></>,
-    waitlist: <><path d="M4 5h16M4 10h16M4 15h10M4 20h10" /><circle cx="18" cy="18" r="3" /></>,
-    funnel: <><path d="M3 4h18l-7 8v6l-4 2v-8L3 4Z" /></>,
-    products: <><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></>,
-    team: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6" /></>,
-    revenue: <><path d="M4 19V5m0 14h17M8 15l4-4 3 2 6-7" /></>,
-    pending: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-    leads: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6" /></>,
-    conversion: <><path d="M4 17 10 11l4 4 7-8M15 7h6v6" /></>,
-    payment: <><rect x="4" y="6" width="16" height="13" rx="2" /><path d="M4 10h16m-12 5h4" /></>,
-    lead: <><path d="M4 5h16v12H8l-4 3V5Z" /><path d="M8 9h8m-8 4h5" /></>,
-    booking: <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4m8-4v4M4 10h16m-11 5h2" /></>,
-    calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
-    chevron: <path d="m7 10 5 5 5-5" />,
-    menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
-  };
-  return (
-    <svg aria-hidden="true" className="size-[17px] shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" viewBox="0 0 24 24">
-      {paths[name] ?? paths.overview}
-    </svg>
   );
 }
 

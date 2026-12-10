@@ -83,6 +83,60 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/backoffice/relatorios/[id]/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/relatorios/[id]">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/[id]/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/relatorios/hoje/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/relatorios/hoje">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/hoje/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/relatorios/meus/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/relatorios/meus">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/meus/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/relatorios/novo/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/relatorios/novo">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/novo/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/relatorios/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/relatorios">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/relatorios/pendentes/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/relatorios/pendentes">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/pendentes/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/carrinho/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/carrinho">> = Specific
@@ -632,9 +686,27 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/backoffice/relatorios/[id]/pdf/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/backoffice/relatorios/[id]/pdf">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/[id]/pdf/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
 
 
 
+
+
+// Validate ../../app/backoffice/relatorios/layout.tsx
+{
+  type __IsExpected<Specific extends LayoutConfig<"/backoffice/relatorios">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/relatorios/layout.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
 
 // Validate ../../app/layout.tsx
 {

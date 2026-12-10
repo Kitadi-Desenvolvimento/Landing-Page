@@ -78,6 +78,7 @@ const apiErrorMessages: Record<string, string> = {
   membership_update_failed: "Não foi possível actualizar as áreas desta pessoa.",
   role_update_failed: "Não foi possível actualizar a função desta pessoa.",
   account_delete_failed: "Não foi possível apagar a conta desta pessoa.",
+  account_has_reports: "Não é possível apagar uma conta com relatórios. Desactive o colaborador para preservar o histórico.",
   team_unavailable: "Não foi possível consultar a equipa. Tente novamente.",
   invalid_display_name: "O nome deve ter no máximo 80 caracteres.",
   profile_schema_missing: "Aplique a migração dos nomes da equipa no Supabase.",

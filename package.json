@@ -16,6 +16,7 @@
     "test:objectives": "node --experimental-strip-types --test scripts/objectives.test.mjs",
     "test:commercial": "node --experimental-strip-types --test scripts/commercial-stage.test.mjs",
     "test:reports": "node --experimental-strip-types --test scripts/report-descriptions.test.mjs",
+    "test:relatorios": "node --experimental-strip-types --test scripts/relatorios.test.mjs",
     "test:market": "node --experimental-strip-types --test scripts/market.test.mjs",
     "backoffice:invite-admin": "node --env-file=.env.local scripts/invite-initial-admin.mjs",
     "backoffice:generate-admin-link": "node --env-file=.env.local scripts/invite-initial-admin.mjs --link",
@@ -33,7 +34,8 @@
     "qrcode": "^1.5.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.11",

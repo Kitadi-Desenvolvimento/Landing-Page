@@ -1,9 +1,10 @@
 {
-  "/api/site-analytics/route": "app/api/site-analytics/route.js",
-  "/api/mercado/route": "app/api/mercado/route.js",
-  "/api/payments/vouchers/validate/route": "app/api/payments/vouchers/validate/route.js",
-  "/page": "app/page.js",
-  "/produtos/[slug]/page": "app/produtos/[slug]/page.js",
-  "/formacoes/[slug]/inscricao/page": "app/formacoes/[slug]/inscricao/page.js",
-  "/backoffice/page": "app/backoffice/page.js"
+  "/api/backoffice/profile/route": "app/api/backoffice/profile/route.js",
+  "/api/backoffice/notifications/route": "app/api/backoffice/notifications/route.js",
+  "/backoffice/login/page": "app/backoffice/login/page.js",
+  "/backoffice/relatorios/novo/page": "app/backoffice/relatorios/novo/page.js",
+  "/backoffice/relatorios/meus/page": "app/backoffice/relatorios/meus/page.js",
+  "/backoffice/relatorios/[id]/page": "app/backoffice/relatorios/[id]/page.js",
+  "/backoffice/relatorios/page": "app/backoffice/relatorios/page.js",
+  "/backoffice/relatorios/hoje/page": "app/backoffice/relatorios/hoje/page.js"
 }

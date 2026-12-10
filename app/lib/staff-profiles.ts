@@ -35,11 +35,6 @@ export async function loadDisplayNames(userIds: string[]) {
 export async function saveDisplayName(userId: string, displayName: string) {
   const admin = createSupabaseAdminClient();
   const trimmed = displayName.trim();
-  if (!trimmed) {
-    const { error } = await admin.from("staff_profiles").delete().eq("user_id", userId);
-    if (error && !isStaffSchemaMissing(error.code)) throw error;
-    return "";
-  }
   const { error } = await admin.from("staff_profiles").upsert({
     user_id: userId,
     display_name: trimmed,

@@ -3,6 +3,7 @@ export type DashboardSection =
   | "payments"
   | "attendees"
   | "waitlist"
+  | "relatorios"
   | "objectives"
   | "commercial"
   | "funnel"
@@ -64,6 +65,7 @@ export const dashboardNavigation: {
   { id: "attendees", label: "Participantes", group: "workspace" },
   { id: "waitlist", label: "Lista de espera", group: "workspace" },
   { id: "objectives", label: "Objectivos", group: "workspace" },
+  { id: "relatorios", label: "Relatórios", group: "workspace" },
   { id: "commercial", label: "Comercial", group: "workspace" },
   { id: "funnel", label: "Funil do site", group: "workspace" },
   { id: "products", label: "Catálogo", group: "manage" },
@@ -71,6 +73,7 @@ export const dashboardNavigation: {
   { id: "team", label: "Equipa e acessos", group: "manage" },
 ];
 
+export type BackofficeRole = "admin" | "manager" | "collaborator";
 export const dashboardMetrics = [
   {
     label: "Vendas brutas",

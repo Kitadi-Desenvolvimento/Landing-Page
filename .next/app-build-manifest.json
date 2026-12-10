@@ -6,55 +6,85 @@
       "static/css/app/layout.css",
       "static/chunks/app/layout.js"
     ],
-    "/page": [
+    "/backoffice/relatorios/layout": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/page.js"
+      "static/chunks/app/backoffice/relatorios/layout.js"
     ],
-    "/api/site-analytics/route": [
+    "/backoffice/relatorios/error": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/site-analytics/route.js"
+      "static/chunks/app/backoffice/relatorios/error.js"
     ],
-    "/backoffice/page": [
+    "/backoffice/relatorios/novo/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/backoffice/page.js"
-    ],
-    "/api/backoffice/profile/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/profile/route.js"
-    ],
-    "/api/backoffice/command/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/command/route.js"
+      "static/chunks/app/backoffice/relatorios/novo/page.js"
     ],
     "/api/backoffice/notifications/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/api/backoffice/notifications/route.js"
     ],
-    "/api/mercado/route": [
+    "/api/backoffice/profile/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/mercado/route.js"
+      "static/chunks/app/api/backoffice/profile/route.js"
     ],
-    "/produtos/[slug]/page": [
+    "/backoffice/relatorios/meus/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/produtos/[slug]/page.js"
+      "static/chunks/app/backoffice/relatorios/meus/page.js"
     ],
-    "/formacoes/[slug]/inscricao/page": [
+    "/backoffice/relatorios/hoje/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/formacoes/[slug]/inscricao/page.js"
+      "static/chunks/app/backoffice/relatorios/hoje/page.js"
     ],
-    "/api/payments/vouchers/validate/route": [
+    "/backoffice/relatorios/pendentes/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/api/payments/vouchers/validate/route.js"
+      "static/chunks/app/backoffice/relatorios/pendentes/page.js"
+    ],
+    "/backoffice/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/backoffice/page.js"
+    ],
+    "/api/backoffice/waitlist/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/backoffice/waitlist/route.js"
+    ],
+    "/backoffice/relatorios/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/backoffice/relatorios/page.js"
+    ],
+    "/backoffice/relatorios/[id]/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/backoffice/relatorios/[id]/page.js"
+    ],
+    "/api/backoffice/team/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/backoffice/team/route.js"
+    ],
+    "/backoffice/relatorios/[id]/pdf/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/backoffice/relatorios/[id]/pdf/route.js"
+    ],
+    "/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/page.js"
+    ],
+    "/backoffice/login/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/backoffice/login/page.js"
     ]
   }
 }

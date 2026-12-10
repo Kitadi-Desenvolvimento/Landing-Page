@@ -257,6 +257,14 @@ export async function DELETE(request: NextRequest) {
     if (adminCount <= 1) return failure("cannot_delete_last_admin", 409);
   }
 
+  const { data: reports, error: reportsError } = await admin
+    .from("relatorios").select("id").eq("colaborador_id", payload.userId).limit(1);
+  if (reportsError && reportsError.code !== "42P01" && reportsError.code !== "PGRST205") {
+    console.error("[backoffice] team report history lookup failed", reportsError.code);
+    return failure("team_unavailable", 503);
+  }
+  if (reports?.length) return failure("account_has_reports", 409);
+
   const { error: deleteError } = await admin.auth.admin.deleteUser(payload.userId);
   if (deleteError) {
     console.error("[backoffice] team account deletion failed", deleteError.code);
