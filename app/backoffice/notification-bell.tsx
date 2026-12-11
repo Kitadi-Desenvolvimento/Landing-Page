@@ -8,10 +8,10 @@ import type { DashboardSection } from "./dashboard-data";
 
 type StaffNotification = {
   id: string;
-  kind: "block" | "commercial_step" | "objective" | "payment";
+  kind: "block" | "commercial_step" | "objective" | "payment" | "projecto";
   title: string;
   detail: string;
-  section: Extract<DashboardSection, "objectives" | "commercial" | "payments">;
+  section: Extract<DashboardSection, "objectives" | "commercial" | "payments" | "projectos">;
   targetId: string | null;
 };
 
@@ -20,6 +20,7 @@ const kindLabel = {
   commercial_step: "Comercial",
   objective: "Objectivo",
   payment: "Pagamento",
+  projecto: "Projecto",
 } as const;
 
 async function loadNotifications(signal: AbortSignal) {
@@ -160,7 +161,7 @@ export default function NotificationBell({
               </div>
             ))}
             {!loading && !error && count === 0 ? (
-              <p className="px-4 py-5 text-[12px] leading-5 text-[#8a807c]">Bloqueios, prazos comerciais, objectivos sem check-in e pagamentos por reconciliar aparecem aqui.</p>
+              <p className="px-4 py-5 text-[12px] leading-5 text-[#8a807c]">Bloqueios, prazos comerciais, projectos atrasados, objectivos sem check-in e pagamentos por reconciliar aparecem aqui.</p>
             ) : null}
           </div>
         </div>

@@ -29,7 +29,7 @@ import {
   type SiteAnalyticsSummary,
   toDashboardProduct,
 } from "./dashboard-data";
-import { podeAbrirSecao } from "./navigation";
+import { caminhoSecao, podeAbrirSecao } from "./navigation";
 import type { ProductRecord } from "../product-types";
 import { ScrollTable } from "./scroll-table";
 import CommercialReportExport from "./commercial-report-export";
@@ -117,8 +117,8 @@ export default function BackofficeDashboard({
   );
 
   function navigate(section: DashboardSection, targetId: string | null = null) {
-    if (section === "relatorios") {
-      window.location.assign("/backoffice/relatorios");
+    if (section === "relatorios" || section === "projectos") {
+      window.location.assign(caminhoSecao(section, targetId));
       return;
     }
     if (!podeAbrirSecao(role, section)) return;

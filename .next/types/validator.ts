@@ -83,6 +83,24 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/backoffice/projectos/[id]/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/projectos/[id]">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/projectos/[id]/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/projectos/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/projectos">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/projectos/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/backoffice/relatorios/[id]/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/backoffice/relatorios/[id]">> = Specific
@@ -686,6 +704,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/backoffice/projectos/[id]/documentos/[documento]/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/backoffice/projectos/[id]/documentos/[documento]">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/projectos/[id]/documentos/[documento]/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/backoffice/relatorios/[id]/pdf/route.ts
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/backoffice/relatorios/[id]/pdf">> = Specific
@@ -698,6 +725,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 
 
 
+
+// Validate ../../app/backoffice/projectos/layout.tsx
+{
+  type __IsExpected<Specific extends LayoutConfig<"/backoffice/projectos">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/projectos/layout.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
 
 // Validate ../../app/backoffice/relatorios/layout.tsx
 {

@@ -8,7 +8,7 @@ import NotificationBell from "./notification-bell";
 
 const titulos: Record<DashboardSection, string> = {
   overview: "Visão geral", payments: "Pagamentos", attendees: "Participantes",
-  waitlist: "Lista de espera", objectives: "Objectivos", relatorios: "Relatórios",
+  waitlist: "Lista de espera", objectives: "Objectivos", relatorios: "Relatórios", projectos: "Projectos",
   commercial: "Área comercial", funnel: "Funil do site", products: "Catálogo",
   vouchers: "Vouchers", team: "Equipa e acessos",
 };
@@ -78,6 +78,7 @@ export function Icon({ name }: { name: string }) {
     payments: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 10h18M7 15h3" /></>,
     objectives: <><path d="M5 19V5m0 14h15" /><path d="m8 15 3-4 3 2 5-6" /><circle cx="19" cy="7" r="1" /></>,
     relatorios: <><path d="M6 3h9l3 3v15H6zM14 3v4h4M9 11h6M9 15h6M9 19h4" /></>,
+    projectos: <><path d="M3 7h7l2 2h9v10H3z" /><path d="M3 7V5h7l2 2" /></>,
     commercial: <><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6" /></>,
     waitlist: <><path d="M4 5h16M4 10h16M4 15h10M4 20h10" /><circle cx="18" cy="18" r="3" /></>,
     funnel: <><path d="M3 4h18l-7 8v6l-4 2v-8L3 4Z" /></>,

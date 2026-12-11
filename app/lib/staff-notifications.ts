@@ -9,10 +9,10 @@ import { listOpenBlocks } from "./work-blocks";
 
 export type StaffNotification = {
   id: string;
-  kind: "block" | "commercial_step" | "objective" | "payment";
+  kind: "block" | "commercial_step" | "objective" | "payment" | "projecto";
   title: string;
   detail: string;
-  section: "objectives" | "commercial" | "payments";
+  section: "objectives" | "commercial" | "payments" | "projectos";
   targetId: string | null;
 };
 
@@ -174,6 +174,30 @@ function isNoticeKey(key: string) {
   return key.length > 0 && key.length <= 500 && !/[\u0000-\u001f]/.test(key);
 }
 
+async function projectNotices(role: BackofficeRole, userId: string): Promise<StaffNotification[]> {
+  const admin = createSupabaseAdminClient();
+  const projectos = await pageRows<{ id: string; codigo: string }>((from) => {
+    let query = admin.from("projectos").select("id,codigo").eq("estado", "em_execucao");
+    if (role !== "admin") query = query.eq("gestor_id", userId);
+    return query.order("id").range(from, from + 999);
+  });
+  const nomes = new Map(projectos.map((projecto) => [projecto.id, projecto.codigo]));
+  const marcos: { id: string; projecto_id: string; descricao: string; data_planeada: string }[] = [];
+  for (let index = 0; index < projectos.length; index += 100) {
+    const ids = projectos.slice(index, index + 100).map((projecto) => projecto.id);
+    marcos.push(...await pageRows((from) => admin.from("projecto_marcos")
+      .select("id,projecto_id,descricao,data_planeada").in("projecto_id", ids)
+      .eq("activo", true).neq("estado", "concluido").lt("data_planeada", luandaToday())
+      .order("id").range(from, from + 999)));
+  }
+  return marcos.map((marco) => ({
+    id: `projecto:${marco.id}:atraso:${marco.data_planeada}`,
+    kind: "projecto", title: nomes.get(marco.projecto_id) || "Projecto",
+    detail: `Etapa atrasada: ${marco.descricao} · Prazo: ${formatDay(marco.data_planeada)}.`,
+    section: "projectos", targetId: marco.projecto_id,
+  }));
+}
+
 export async function dismissStaffNotifications(userId: string, keys: string[]) {
   const unique = [...new Set(keys)];
   if (unique.length === 0 || unique.length > 3000 || unique.some((key) => !isNoticeKey(key))) {
@@ -274,7 +298,13 @@ export async function loadStaffNotifications(input: {
     console.error("[backoffice] objective notifications failed", error instanceof Error ? error.message : "unknown");
   }
 
-  const order = { block: 0, commercial_step: 1, payment: 2, objective: 3 };
+  try {
+    notifications.push(...await projectNotices(input.role, input.userId));
+  } catch (error) {
+    console.error("[backoffice] project notifications failed", error instanceof Error ? error.message : "unknown");
+  }
+
+  const order = { block: 0, commercial_step: 1, payment: 2, projecto: 3, objective: 4 };
   const hidden = await hiddenNoticeKeys(input.userId, notifications.map((item) => item.id));
   return notifications
     .filter((item) => !hidden.has(item.id))

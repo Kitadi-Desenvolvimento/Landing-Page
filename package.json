@@ -15,6 +15,7 @@
     "test:voucher-pricing": "node --experimental-strip-types --test scripts/voucher-pricing.test.mjs",
     "test:objectives": "node --experimental-strip-types --test scripts/objectives.test.mjs",
     "test:commercial": "node --experimental-strip-types --test scripts/commercial-stage.test.mjs",
+    "test:projectos": "node --experimental-strip-types --test scripts/projectos.test.mjs",
     "test:reports": "node --experimental-strip-types --test scripts/report-descriptions.test.mjs",
     "test:relatorios": "node --experimental-strip-types --test scripts/relatorios.test.mjs",
     "test:market": "node --experimental-strip-types --test scripts/market.test.mjs",
