@@ -117,7 +117,7 @@ export default function BackofficeDashboard({
   );
 
   function navigate(section: DashboardSection, targetId: string | null = null) {
-    if (section === "relatorios" || section === "projectos") {
+    if (section === "relatorios" || section === "projectos" || section === "orcamentacao") {
       window.location.assign(caminhoSecao(section, targetId));
       return;
     }

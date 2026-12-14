@@ -55,6 +55,7 @@ export default async function BackofficePage({ searchParams }: { searchParams: P
     ? requestedSection
     : role === "admin" ? "overview" : "objectives";
   if (initialSection === "relatorios") redirect("/backoffice/relatorios");
+  if (initialSection === "orcamentacao") redirect("/backoffice/orcamentacao");
   const initialFocus = typeof params.focus === "string" && params.focus.length <= 200 ? params.focus : null;
 
   let catalogReady = true;

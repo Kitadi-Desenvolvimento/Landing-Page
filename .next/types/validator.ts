@@ -74,6 +74,42 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/backoffice/orcamentacao/[id]/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/orcamentacao/[id]">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/orcamentacao/[id]/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/orcamentacao/configuracoes/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/orcamentacao/configuracoes">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/orcamentacao/configuracoes/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/orcamentacao/novo/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/orcamentacao/novo">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/orcamentacao/novo/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/backoffice/orcamentacao/page.tsx
+{
+  type __IsExpected<Specific extends AppPageConfig<"/backoffice/orcamentacao">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/orcamentacao/page.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/backoffice/page.tsx
 {
   type __IsExpected<Specific extends AppPageConfig<"/backoffice">> = Specific
@@ -434,6 +470,24 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   type __Unused = __Check
 }
 
+// Validate ../../app/api/backoffice/orcamentacao/[id]/excel/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/backoffice/orcamentacao/[id]/excel">> = Specific
+  const handler = {} as typeof import("../../app/api/backoffice/orcamentacao/[id]/excel/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
+// Validate ../../app/api/backoffice/orcamentacao/[id]/pdf/route.ts
+{
+  type __IsExpected<Specific extends RouteHandlerConfig<"/api/backoffice/orcamentacao/[id]/pdf">> = Specific
+  const handler = {} as typeof import("../../app/api/backoffice/orcamentacao/[id]/pdf/route.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
+
 // Validate ../../app/api/backoffice/payments/[reference]/ebook/route.ts
 {
   type __IsExpected<Specific extends RouteHandlerConfig<"/api/backoffice/payments/[reference]/ebook">> = Specific
@@ -725,6 +779,15 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 
 
 
+
+// Validate ../../app/backoffice/orcamentacao/layout.tsx
+{
+  type __IsExpected<Specific extends LayoutConfig<"/backoffice/orcamentacao">> = Specific
+  const handler = {} as typeof import("../../app/backoffice/orcamentacao/layout.js")
+  type __Check = __IsExpected<typeof handler>
+  // @ts-ignore
+  type __Unused = __Check
+}
 
 // Validate ../../app/backoffice/projectos/layout.tsx
 {
