@@ -1,9 +1,11 @@
 import Contactos from "./contactos";
+import ChristmasOrnaments from "./christmas-ornaments";
 import PorqueEscolherKitadi from "./porque";
 import Produtos from "./produtos";
 import Referencias from "./referencias";
 import SectionContainer from "./section-container";
 import SiteHeader from "./site-header";
+import Snowfall from "./snowfall";
 import { getPublishedProducts } from "./lib/products";
 
 export const dynamic = "force-dynamic";
@@ -58,9 +60,10 @@ export default async function Home() {
 
   return (
     <main className="min-h-svh overflow-x-hidden">
+      <Snowfall />
       <section
         aria-labelledby="hero-title"
-        className="flex min-h-svh flex-col pt-[7.5rem]"
+        className="relative isolate flex min-h-svh flex-col pt-[7.5rem]"
         id="inicio"
         style={{
           background:
@@ -68,8 +71,9 @@ export default async function Home() {
         }}
       >
         <SiteHeader />
+        <ChristmasOrnaments />
 
-        <div className="mx-auto flex w-[calc(100%-48px)] max-w-[1058px] flex-1 flex-col justify-center py-12 md:py-16">
+        <div className="relative z-10 mx-auto flex w-[calc(100%-48px)] max-w-[1058px] flex-1 flex-col justify-center py-12 md:py-16">
           <p className="text-[12px] font-bold uppercase tracking-[0.7px] text-[#cda45c]">
             Escola de Finanças &amp; Negócios&nbsp; · &nbsp;Desde 2020
           </p>
@@ -92,7 +96,7 @@ export default async function Home() {
 
           <div className="mt-[30px] flex flex-col gap-[14px] sm:flex-row">
             <a
-              className="inline-flex min-h-[50px] items-center justify-center rounded-full bg-[#cda45c] px-[31px] text-[14px] font-medium text-[#2b160f] transition-colors hover:bg-[#dab76e]"
+              className="snow-dusted-cta inline-flex min-h-[50px] items-center justify-center rounded-full bg-[#cda45c] px-[31px] text-[14px] font-medium text-[#2b160f] transition-colors hover:bg-[#dab76e]"
               href="#servicos"
             >
               Conhecer os serviços

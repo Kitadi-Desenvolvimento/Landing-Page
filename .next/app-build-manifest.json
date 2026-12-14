@@ -26,6 +26,11 @@
       "static/chunks/main-app.js",
       "static/chunks/app/backoffice/page.js"
     ],
+    "/api/backoffice/command/route": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/chunks/app/api/backoffice/command/route.js"
+    ],
     "/api/backoffice/notifications/route": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
@@ -35,11 +40,6 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/api/backoffice/profile/route.js"
-    ],
-    "/api/backoffice/command/route": [
-      "static/chunks/webpack.js",
-      "static/chunks/main-app.js",
-      "static/chunks/app/api/backoffice/command/route.js"
     ]
   }
 }

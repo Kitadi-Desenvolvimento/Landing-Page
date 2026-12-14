@@ -85,6 +85,68 @@ h3,
   font-style: italic;
   line-height: 1.6;
 }
+
+.snowfall {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowfall-flake {
+  position: absolute;
+  top: -8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.65);
+  animation: snowfall-fall linear infinite;
+  will-change: transform;
+}
+
+.snow-dusted-cta {
+  position: relative;
+  isolation: isolate;
+}
+
+.snow-dusted-cta::before {
+  position: absolute;
+  top: -3px;
+  right: 24px;
+  width: 30px;
+  height: 7px;
+  border-radius: 50% 50% 2px 2px;
+  background: #fff;
+  box-shadow: -8px 2px 0 -2px #fff, 8px 2px 0 -1px #fff;
+  content: "";
+  pointer-events: none;
+}
+
+.holiday-ornaments {
+  position: absolute;
+  z-index: 0;
+  top: 6rem;
+  right: clamp(1.5rem, 5vw, 5rem);
+  width: clamp(180px, 22vw, 280px);
+  height: auto;
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+@keyframes snowfall-fall {
+  0% {
+    transform: translate3d(0, -8px, 0);
+  }
+
+  50% {
+    transform: translate3d(12px, 50vh, 0);
+  }
+
+  100% {
+    transform: translate3d(-8px, 100vh, 0);
+  }
+}
+
 .references-carousel-track {
   scrollbar-width: none;
 }
@@ -116,6 +178,10 @@ h3,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    display: none;
+  }
+
   .market-ticker {
     overflow-x: auto;
   }
@@ -125,6 +191,12 @@ h3,
   }
 
   .market-ticker-copy {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .holiday-ornaments {
     display: none;
   }
 }
